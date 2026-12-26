@@ -133,12 +133,14 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 
 ### Phase 2 — Browse (days 6–7)
 
-- [ ] Tab bar (Campus / Nearby / Moving / Chats), active tab in brand purple, safe-area aware.
-- [ ] Campus feed: Server Component first page, then TanStack Query infinite scroll through **one shared query module** (port `lib/listings.ts`). Keyset cursor `(created_at, id)`, 20 per page, loading guard.
-- [ ] Feed cache key is exported so mutations can invalidate it (C1: v0 showed a stale feed after publishing). Pass `initialDataUpdatedAt` so a fresh server render wins.
-- [ ] Listing card using `next/image`. `remotePatterns` allows **only** the Supabase host in production (S4).
-- [ ] Search (title `ilike` via the trigram index) + category filter. Refresh control resets to the top.
-- [ ] Vitest unit tests for `lib/format.ts` (price, class year, relative time).
+- [x] Tab bar (Campus / Nearby / Moving / Chats), active tab in brand purple, safe-area aware.
+- [x] Campus feed: Server Component first page, then TanStack Query infinite scroll through **one shared query module** (port `lib/listings.ts`). Keyset cursor `(created_at, id)`, 20 per page, loading guard.
+- [x] Feed cache key is exported so mutations can invalidate it (C1: v0 showed a stale feed after publishing). The first page is passed with `HydrationBoundary`, so a fresh server render wins (v0's `initialDataUpdatedAt` is ignored once the cache has data).
+- [x] Listing card using `next/image`. `remotePatterns` allows **only** the Supabase host in production (S4).
+- [x] Search (title `ilike` via the trigram index) + category filter. Refresh control resets to the top.
+- [x] Vitest unit tests for `lib/format.ts` (price, class year, relative time).
+
+- The Sell button arrives with Phase 3, since it has nowhere to go yet. The listing page shows only the basics until Phase 4.
 
 **Done when:** PRD §12 P2 is met, **and** a pagination test proves 45 seeded rows come back as exactly 45 unique rows across pages.
 

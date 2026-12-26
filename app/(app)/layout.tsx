@@ -1,12 +1,13 @@
 import { Suspense } from "react";
+import { Providers } from "@/components/providers";
 import { requireUser } from "@/lib/auth";
 import Loading from "./loading";
 
 // Entering the signed-in area always waits for a session check.
 export const instant = false;
 
-/** Everything in (tabs) needs a signed-in user. */
-export default function TabsLayout({ children }: LayoutProps<"/">) {
+/** Everything in (app) needs a signed-in user. */
+export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <Suspense fallback={<Loading />}>
       <SignedIn>{children}</SignedIn>
@@ -16,5 +17,5 @@ export default function TabsLayout({ children }: LayoutProps<"/">) {
 
 async function SignedIn({ children }: { children: React.ReactNode }) {
   await requireUser();
-  return children;
+  return <Providers>{children}</Providers>;
 }
