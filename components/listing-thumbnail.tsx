@@ -1,8 +1,9 @@
 import Image from "next/image";
+import { photoUrl } from "@/lib/photos";
 
 /** A listing's photo, or its first letter on a soft colour if it has none. */
-export function ListingThumbnail({ id, title, url, sizes }: { id: string; title: string; url: string | null; sizes: string }) {
-  if (url) return <Image src={url} alt={title} fill sizes={sizes} className="object-cover" />;
+export function ListingThumbnail({ id, title, path, sizes }: { id: string; title: string; path: string | null; sizes: string }) {
+  if (path) return <Image src={photoUrl(path)} alt={title} fill sizes={sizes} className="object-cover" />;
   const hue = [...id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0);
   return (
     <div

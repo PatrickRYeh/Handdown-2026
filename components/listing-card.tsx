@@ -10,7 +10,7 @@ export function ListingCard({ listing }: { listing: FeedListing }) {
         <ListingThumbnail
           id={listing.id}
           title={listing.title}
-          url={listing.thumbnail_url}
+          path={listing.thumbnail_path}
           sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"
         />
       </div>

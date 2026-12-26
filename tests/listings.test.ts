@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminClient, createListing, createUser, deleteUsers, listing, type TestUser } from "./helpers";
 
 const admin = adminClient();
+const photoPath = (user: TestUser, id: string) => `${user.uid}/${id}/${randomUUID()}.jpg`;
 let jamie: TestUser, sam: TestUser, listingId: string;
 beforeAll(async () => {
   [jamie, sam] = await Promise.all([createUser("jamie"), createUser("sam")]);
@@ -42,7 +43,7 @@ describe("listings", () => {
 
   it("hides soft-deleted listings and their photos from others", async () => {
     const id = await createListing(jamie);
-    await jamie.db.from("listing_images").insert({ listing_id: id, image_url: "x", position: 0 }).throwOnError();
+    await jamie.db.from("listing_images").insert({ listing_id: id, image_path: photoPath(jamie, id), position: 0 }).throwOnError();
     expect((await sam.db.from("listing_images").select("id").eq("listing_id", id)).data).toHaveLength(1);
     await jamie.db.from("listings").update({ status: "deleted" }).eq("id", id).throwOnError();
     expect((await sam.db.from("listings").select("id").eq("id", id)).data).toEqual([]);
@@ -50,15 +51,77 @@ describe("listings", () => {
   });
 
   it("refuses adding photos to someone else's listing", async () => {
-    const { error } = await sam.db.from("listing_images").insert({ listing_id: listingId, image_url: "x", position: 0 });
+    const { error } = await sam.db.from("listing_images").insert({ listing_id: listingId, image_path: photoPath(sam, listingId), position: 0 });
     expect(error).not.toBeNull();
   });
 
   it("refuses an eleventh photo", async () => {
-    const row = (position: number) => ({ listing_id: listingId, image_url: "x", position });
+    const row = (position: number) => ({ listing_id: listingId, image_path: photoPath(jamie, listingId), position });
     await jamie.db.from("listing_images").insert(Array.from({ length: 10 }, (_, i) => row(i))).throwOnError();
     expect((await jamie.db.from("listing_images").insert(row(10))).error).not.toBeNull();
     expect((await jamie.db.from("listing_images").insert(row(9))).error).not.toBeNull();
+  });
+});
+
+describe("saving a listing with photos", () => {
+  const fields = { p_title: "Chair", p_description: "Comfy", p_price_cents: 2000, p_condition: "good", p_category: "furniture", p_region_id: "Southside" };
+  const create = (user: TestUser, id: string, p_image_paths: string[], extra = {}) =>
+    user.db.rpc("create_listing", { p_id: id, ...fields, p_image_paths, ...extra });
+  const saved = async (id: string) =>
+    (await admin.from("listings").select("title, price_cents, status, thumbnail_path, listing_images(image_path, position)")
+      .eq("id", id).order("position", { referencedTable: "listing_images" }).maybeSingle()).data;
+  const paths = (row: Awaited<ReturnType<typeof saved>>) => row?.listing_images.map((image) => image.image_path);
+
+  it("saves the photos in order and uses the first as the thumbnail", async () => {
+    const id = randomUUID();
+    const photos = [photoPath(jamie, id), photoPath(jamie, id)];
+    expect((await create(jamie, id, photos)).error).toBeNull();
+    const row = await saved(id);
+    expect(paths(row)).toEqual(photos);
+    expect(row?.thumbnail_path).toBe(photos[0]);
+  });
+
+  it("leaves nothing behind when any part is refused", async () => {
+    const id = randomUUID();
+    const own = photoPath(jamie, id);
+    const refused: string[][] = [
+      [], Array.from({ length: 11 }, () => photoPath(jamie, id)), [own, own],
+      [own, photoPath(sam, id)], [own, photoPath(jamie, randomUUID())], [own, "https://evil.example/tracker.png"],
+    ];
+    for (const photos of refused) expect((await create(jamie, id, photos)).error).not.toBeNull();
+    expect((await create(jamie, id, [own], { p_price_cents: 0 })).error).not.toBeNull();
+    expect(await saved(id)).toBeNull();
+  });
+
+  it("changes only what was edited, and reorders, adds and removes photos", async () => {
+    const id = randomUUID();
+    const [a, b, c, d] = Array.from({ length: 4 }, () => photoPath(jamie, id));
+    await create(jamie, id, [a, b, c]).throwOnError();
+    expect((await jamie.db.rpc("update_listing", { p_id: id, p_price_cents: 1500 })).error).toBeNull();
+    expect(await saved(id)).toMatchObject({ title: "Chair", price_cents: 1500, thumbnail_path: a });
+    const { data: removed, error } = await jamie.db.rpc("update_listing", { p_id: id, p_image_paths: [c, d, a] });
+    expect(error).toBeNull();
+    expect(removed).toEqual([b]);
+    const row = await saved(id);
+    expect(paths(row)).toEqual([c, d, a]);
+    expect(row?.thumbnail_path).toBe(c);
+    expect((await jamie.db.rpc("update_listing", { p_id: id, p_image_paths: [] })).error).not.toBeNull();
+  });
+
+  it("refuses updating someone else's listing, or one that was deleted", async () => {
+    const id = randomUUID();
+    await create(jamie, id, [photoPath(jamie, id)]).throwOnError();
+    expect((await sam.db.rpc("update_listing", { p_id: id, p_title: "Hacked" })).error).not.toBeNull();
+    await jamie.db.from("listings").update({ status: "deleted" }).eq("id", id).throwOnError();
+    expect((await jamie.db.rpc("update_listing", { p_id: id, p_title: "Back" })).error).not.toBeNull();
+    expect((await saved(id))?.title).toBe("Chair");
+  });
+
+  it("refuses setting the thumbnail or repointing a photo directly", async () => {
+    const mine = jamie.db.from("listings").update({ thumbnail_path: "x" }).eq("id", listingId);
+    expect((await mine).error).not.toBeNull();
+    const photo = jamie.db.from("listing_images").update({ image_path: "x" }).eq("listing_id", listingId);
+    expect((await photo).error).not.toBeNull();
   });
 });
 
