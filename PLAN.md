@@ -148,13 +148,17 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 
 ### Phase 3 — Sell (days 8–10)
 
-- [ ] Create Listing: dropzone (1–10 photos), client compression to ≤1600px JPEG, upload to uploader-keyed paths, **one Zod schema shared by client and server** (PRD §8).
-- [ ] Create Server Action: insert listing + images + `thumbnail_url` in one call. **Prefer a Postgres function** so a failure leaves nothing behind. Clean up orphaned uploads on failure (v0 `lib/image-upload.ts`).
-- [ ] Your Listings: thumbnail rows, edit/delete, confirm dialog, empty and loading states.
-- [ ] Update Listing: prefilled, diff-only submit, add/remove/reorder photos.
-- [ ] Soft delete (`status='deleted'`).
-- [ ] **Mark as sold / relist** (C5: v0 found sellers could otherwise only retire an item by deleting it). This reuses the existing `status` enum, so it's within PRD scope.
-- [ ] Invalidate the feed cache after create/update/delete/sold (C1).
+- [x] Create Listing: dropzone (1–10 photos), client compression to ≤1600px JPEG, upload to uploader-keyed paths, **one Zod schema shared by client and server** (PRD §8).
+- [x] Create Server Action: insert listing + images + `thumbnail_url` in one call. **Prefer a Postgres function** so a failure leaves nothing behind. Clean up orphaned uploads on failure (v0 `lib/image-upload.ts`).
+- [x] Your Listings: thumbnail rows, edit/delete, confirm dialog, empty and loading states.
+- [x] Update Listing: prefilled, diff-only submit, add/remove/reorder photos.
+- [x] Soft delete (`status='deleted'`).
+- [x] **Mark as sold / relist** (C5: v0 found sellers could otherwise only retire an item by deleting it). This reuses the existing `status` enum, so it's within PRD scope.
+- [x] Invalidate the feed cache after create/update/delete/sold (C1).
+
+- Photos are stored as **paths** (`image_path`, `thumbnail_path`), not URLs, so the database can refuse files the seller didn't upload. A trigger keeps the thumbnail in step with the first photo.
+- Every photo is redrawn in the browser, which strips GPS data. One that can't be redrawn is refused, never uploaded as it is.
+- Next.js keeps visited pages alive in the background (`cacheComponents`). **Any form must reset itself after saving**, or it reopens with old values. See `ListingForm`.
 
 **Done when:** PRD §12 P3 is met, **and** a listing published **from a phone camera roll** appears on the feed immediately, **and** the RLS suite covers editing and deleting another user's listing.
 

@@ -57,14 +57,14 @@ isOneToOne: false
                   ]
                 },"listing_images": {
                   Row: {
-                    "id": string,"image_url": string,"listing_id": string,"position": number
+                    "id": string,"image_path": string,"listing_id": string,"position": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"image_url": string,"listing_id": string,"position": number
+                    "id"?: string,"image_path": string,"listing_id": string,"position": number
                   }
                   Update: {
-                    "id"?: string,"image_url"?: string,"listing_id"?: string,"position"?: number
+                    "id"?: string,"image_path"?: string,"listing_id"?: string,"position"?: number
                   }
                   Relationships: [
                     {
@@ -77,14 +77,14 @@ isOneToOne: false
                   ]
                 },"listings": {
                   Row: {
-                    "campus": string,"category": Database["public"]['Enums']["category"],"condition": Database["public"]['Enums']["condition"],"created_at": string,"description": string,"id": string,"offering_uid": string,"price_cents": number,"region_id": string | null,"status": Database["public"]['Enums']["listing_status"],"thumbnail_url": string | null,"title": string,"updated_at": string
+                    "campus": string,"category": Database["public"]['Enums']["category"],"condition": Database["public"]['Enums']["condition"],"created_at": string,"description": string,"id": string,"offering_uid": string,"price_cents": number,"region_id": string | null,"status": Database["public"]['Enums']["listing_status"],"thumbnail_path": string | null,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "campus"?: string,"category": Database["public"]['Enums']["category"],"condition": Database["public"]['Enums']["condition"],"created_at"?: string,"description": string,"id"?: string,"offering_uid": string,"price_cents": number,"region_id"?: string | null,"status"?: Database["public"]['Enums']["listing_status"],"thumbnail_url"?: string | null,"title": string,"updated_at"?: string
+                    "campus"?: string,"category": Database["public"]['Enums']["category"],"condition": Database["public"]['Enums']["condition"],"created_at"?: string,"description": string,"id"?: string,"offering_uid": string,"price_cents": number,"region_id"?: string | null,"status"?: Database["public"]['Enums']["listing_status"],"thumbnail_path"?: string | null,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "campus"?: string,"category"?: Database["public"]['Enums']["category"],"condition"?: Database["public"]['Enums']["condition"],"created_at"?: string,"description"?: string,"id"?: string,"offering_uid"?: string,"price_cents"?: number,"region_id"?: string | null,"status"?: Database["public"]['Enums']["listing_status"],"thumbnail_url"?: string | null,"title"?: string,"updated_at"?: string
+                    "campus"?: string,"category"?: Database["public"]['Enums']["category"],"condition"?: Database["public"]['Enums']["condition"],"created_at"?: string,"description"?: string,"id"?: string,"offering_uid"?: string,"price_cents"?: number,"region_id"?: string | null,"status"?: Database["public"]['Enums']["listing_status"],"thumbnail_path"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -167,10 +167,16 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "unread_counts":
+            "create_listing":
+{ Args: { "p_category": Database["public"]['Enums']["category"],"p_condition": Database["public"]['Enums']["condition"],"p_description": string,"p_id": string,"p_image_paths": (string)[],"p_price_cents": number,"p_region_id": string,"p_title": string }; Returns: undefined
+                           },
+"unread_counts":
 { Args: Record<PropertyKey, never>; Returns: {
               "conversation_id": string,"unread": number
             }[]
+                           },
+"update_listing":
+{ Args: { "p_category"?: Database["public"]['Enums']["category"],"p_condition"?: Database["public"]['Enums']["condition"],"p_description"?: string,"p_id": string,"p_image_paths"?: (string)[],"p_price_cents"?: number,"p_region_id"?: string,"p_title"?: string }; Returns: (string)[]
                            }
           }
           Enums: {

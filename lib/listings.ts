@@ -26,7 +26,7 @@ export async function fetchFeedPage(
 ) {
   let query = supabase
     .from("listings")
-    .select("id, title, price_cents, condition, thumbnail_url, created_at")
+    .select("id, title, price_cents, condition, thumbnail_path, created_at")
     .eq("status", "active")
     .eq("campus", CAMPUS)
     .order("created_at", { ascending: false })

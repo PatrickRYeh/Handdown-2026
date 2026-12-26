@@ -74,6 +74,9 @@ export function ListingFeed() {
               className="h-11 rounded-full pl-10 text-base md:text-base"
             />
           </div>
+          <Button asChild className="ml-1 h-11 rounded-full px-4 text-base">
+            <Link href="/listings/new">Sell</Link>
+          </Button>
           <Button variant="ghost" size="icon" className="size-11" aria-label="Refresh" onClick={refresh} disabled={refreshing}>
             <RefreshCw aria-hidden className={cn("size-5", refreshing && "animate-spin")} />
           </Button>
@@ -126,7 +129,7 @@ export function ListingFeed() {
             Try another word or category.
           </Message>
         ) : (
-          <Message title="No listings yet">New listings from campus will show up here.</Message>
+          <Message title="No listings yet">Be the first to sell something on campus.</Message>
         )}
 
         <div ref={endRef} />

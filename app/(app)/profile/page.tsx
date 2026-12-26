@@ -1,6 +1,8 @@
+import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { signOut } from "@/app/login/actions";
-import { BackLink } from "@/components/back-link";
+import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -15,14 +17,17 @@ export default async function ProfilePage() {
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("uid", uid).single();
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pt-3 pb-8">
-      <BackLink />
+    <Page back={{ href: "/campus", label: "Campus" }}>
       <h1 className="text-2xl font-semibold">{profile?.full_name || "Your profile"}</h1>
+      <Link href="/profile/listings" className="flex items-center justify-between rounded-xl border p-4 font-medium">
+        Your listings
+        <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+      </Link>
       <form action={signOut}>
         <Button type="submit" variant="outline" className="h-11 px-5">
           Sign out
         </Button>
       </form>
-    </main>
+    </Page>
   );
 }
