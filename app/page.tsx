@@ -1,8 +1,12 @@
-import { redirect } from 'next/navigation';
-
-// The root simply forwards into the app. The proxy (proxy.ts) redirects
-// unauthenticated visitors to /login before this runs; signed-in users land on
-// the Campus feed.
 export default function Home() {
-  redirect('/campus');
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="text-4xl font-semibold tracking-tight text-brand">
+        Handdown
+      </h1>
+      <p className="max-w-sm text-muted-foreground">
+        Buy and sell second-hand with UC Berkeley students. Coming soon.
+      </p>
+    </main>
+  );
 }
