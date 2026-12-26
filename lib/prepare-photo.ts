@@ -1,14 +1,12 @@
-const MAX_SIDE = 1600;
-
 /**
  * Shrinks a photo and re-saves it as a JPEG in the browser. Redrawing it also
  * drops hidden details such as the GPS location where it was taken, so if this
  * fails the photo must be refused, never uploaded as it is.
  */
-export async function preparePhoto(file: File): Promise<Blob> {
+export async function preparePhoto(file: File, maxSide = 1600): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));

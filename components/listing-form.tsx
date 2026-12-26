@@ -4,11 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { createListing, updateListing } from "@/app/(app)/listings/actions";
+import { Choices, CONTROL, FormRow } from "@/components/form-fields";
 import { PhotoPicker, type Photo } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORY_LABELS, CONDITION_LABELS } from "@/lib/format";
 import { listingSchema, REGIONS, type ListingInput } from "@/lib/listing-schema";
@@ -24,7 +23,6 @@ export type ExistingListing = { id: string; version: string; values: Values; pho
 
 const EMPTY: Values = { title: "", description: "", price: "", condition: "", category: "", region: "" };
 const FIELD_ORDER: Field[] = ["photos", "title", "price", "category", "condition", "region", "description"];
-const CONTROL = "h-11 text-base md:text-base";
 
 type Props = { uid: string; existing?: ExistingListing };
 
@@ -146,25 +144,25 @@ function Form({ uid, existing, onDone }: Props & { onDone: () => void }) {
         error={errors.photos}
         disabled={saving}
       />
-      <Row id={prefix + "title"} label="Title" error={errors.title}>
+      <FormRow id={prefix + "title"} label="Title" error={errors.title}>
         <Input {...field("title")} maxLength={100} placeholder="IKEA desk" className={CONTROL} />
-      </Row>
-      <Row id={prefix + "price"} label="Price ($)" error={errors.price}>
+      </FormRow>
+      <FormRow id={prefix + "price"} label="Price ($)" error={errors.price}>
         <Input {...field("price")} inputMode="decimal" autoComplete="off" placeholder="45" className={CONTROL} />
-      </Row>
-      <Row id={prefix + "category"} label="Category" error={errors.category}>
+      </FormRow>
+      <FormRow id={prefix + "category"} label="Category" error={errors.category}>
         <Choices {...field("category")} options={Object.entries(CATEGORY_LABELS)} />
-      </Row>
-      <Row id={prefix + "condition"} label="Condition" error={errors.condition}>
+      </FormRow>
+      <FormRow id={prefix + "condition"} label="Condition" error={errors.condition}>
         <Choices {...field("condition")} options={Object.entries(CONDITION_LABELS)} />
-      </Row>
-      <Row id={prefix + "region"} label="Location" error={errors.region}>
+      </FormRow>
+      <FormRow id={prefix + "region"} label="Location" error={errors.region}>
         <Choices {...field("region")} options={REGIONS.map((region) => [region, region])} />
-      </Row>
-      <Row id={prefix + "description"} label="Description" error={errors.description}>
+      </FormRow>
+      <FormRow id={prefix + "description"} label="Description" error={errors.description}>
         <Textarea {...field("description")} maxLength={4000} rows={5}
           placeholder="Size, age, any scratches, and when it can be picked up" className="text-base md:text-base" />
-      </Row>
+      </FormRow>
       {problem && (
         <p role="alert" className="text-destructive">
           {problem}
@@ -188,33 +186,4 @@ function changesFrom(existing: ExistingListing, values: Values, paths: string[])
   const changed = Object.entries(values).filter(([name, value]) => value !== existing.values[name as keyof Values]);
   const samePhotos = paths.length === existing.photos.length && paths.every((path, i) => path === existing.photos[i]);
   return { ...Object.fromEntries(changed), ...(samePhotos ? {} : { photos: paths }) };
-}
-
-function Row(props: { id: string; label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={props.id}>{props.label}</Label>
-      {props.children}
-      {props.error && (
-        <p id={`${props.id}-error`} className="text-sm text-destructive">
-          {props.error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Choices({ options, ...props }: { options: string[][] } & React.ComponentProps<typeof NativeSelect>) {
-  return (
-    <NativeSelect {...props} className="w-full [&_select]:h-11 [&_select]:text-base">
-      <NativeSelectOption value="" disabled>
-        Choose one
-      </NativeSelectOption>
-      {options.map(([value, label]) => (
-        <NativeSelectOption key={value} value={value}>
-          {label}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
-  );
 }

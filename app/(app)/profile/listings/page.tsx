@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ListingThumbnail } from "@/components/listing-thumbnail";
 import { Page } from "@/components/page";
+import { SoldBadge } from "@/components/sold-badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { CONDITION_LABELS, formatPrice, formatRelativeTime } from "@/lib/format";
@@ -45,9 +46,7 @@ export default async function YourListingsPage() {
                   <p className="truncate font-medium">{listing.title}</p>
                   <p className="font-semibold">
                     {formatPrice(listing.price_cents)}
-                    {listing.status === "sold" && (
-                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">Sold</span>
-                    )}
+                    {listing.status === "sold" && <SoldBadge />}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {CONDITION_LABELS[listing.condition]} · {formatRelativeTime(listing.created_at)}
