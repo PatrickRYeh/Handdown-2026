@@ -120,8 +120,8 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 - [x] `/auth/callback` route for confirmation, magic link, and OAuth (v0 had to add this late).
 - After launch: Google sign-in. Pass `hd=berkeley.edu` as a hint; the trigger remains the real gate.
 - [x] Auth-gated `(tabs)` layout using `auth.getUser()` server-side.
-- [ ] **Custom SMTP (Resend or Postmark) on staging now.** Supabase's built-in email is rate-limited to a handful per hour and may only deliver to your own team's addresses, so real students would never get their confirmation link. Check current limits in the Supabase docs.
-- [ ] Supabase Auth settings: confirm email **on**, leaked-password protection **on**, min length 8, redirect URLs for localhost + previews.
+- [ ] **Custom SMTP (Resend or Postmark) on staging now.** Supabase's built-in email is rate-limited to a handful per hour and may only deliver to your own team's addresses, so real students would never get their confirmation link. Check current limits in the Supabase docs. **Blocked on buying the domain.** Then run `npx supabase config push` to install our email templates, which the free plan refuses without custom SMTP. Until then staging uses Supabase's default emails, whose links only work in the browser that requested them.
+- [x] Supabase Auth settings on staging: confirm email on, min length 8, redirect URLs for localhost + previews. Leaked-password protection needs the Pro plan, so it moves to Phase 8.
 
 **Build: tests (CI)**
 - [x] CI job: `supabase start` → apply migrations → run the RLS/security suite → `supabase stop`.
