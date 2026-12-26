@@ -91,7 +91,7 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 - [x] `shadcn init`, themed with the brand purple.
 - [x] Supabase CLI: `supabase init`, a local stack (Colima instead of Docker Desktop, to save memory), and `supabase link` to `handdown-staging`. CLI commands target the **local** database unless given `--remote`.
 - [x] Create the staging project and fill in `.env.local` (`.env.example` is committed with no values). v0 project retired.
-- [x] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging); confirm them on the first Phase 1 preview. Production values wait until Phase 8.
+- [x] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging), confirmed by a real signup on the Phase 1 preview. Production values wait until Phase 8.
 - [x] GitHub Actions CI on every PR: `npm ci` → lint → typecheck → build. Add a test job in Phase 1.
 - [x] Add `npm run verify` (lint + typecheck + build).
 
