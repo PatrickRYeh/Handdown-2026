@@ -1,11 +1,12 @@
 import { infiniteQueryOptions } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums } from "@/lib/database.types";
+import { olderThan, toPage, type Cursor } from "@/lib/pagination";
 
 export type Category = Enums<"category">;
 export type Condition = Enums<"condition">;
 export type FeedFilter = { search?: string; category?: Category | null };
-export type FeedCursor = { createdAt: string; id: string };
+export type FeedCursor = Cursor;
 export type FeedPage = Awaited<ReturnType<typeof fetchFeedPage>>;
 export type FeedListing = FeedPage["items"][number];
 
@@ -15,10 +16,7 @@ const CAMPUS = process.env.NEXT_PUBLIC_DEFAULT_CAMPUS || "ucberkeley";
 /** Every feed's cache key starts with this. Invalidate it after changing a listing. */
 export const FEED_KEY = ["feed"] as const;
 
-/**
- * One page of the feed, newest first. The cursor is the last listing shown, not
- * a page number, so new listings arriving mid-scroll can't cause repeats or gaps.
- */
+/** One page of the feed, newest first. */
 export async function fetchFeedPage(
   supabase: SupabaseClient<Database>,
   { search = "", category = null }: FeedFilter = {},
@@ -31,26 +29,16 @@ export async function fetchFeedPage(
     .eq("campus", CAMPUS)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
-    // One extra row tells us whether there's another page.
     .limit(PAGE_SIZE + 1);
 
-  if (cursor) {
-    const { createdAt, id } = cursor;
-    query = query.or(`created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`);
-  }
+  if (cursor) query = query.or(olderThan(cursor));
   // Escaped so that "%" and "_" are searched for literally, not as wildcards.
   if (search) query = query.ilike("title", `%${search.replace(/[\\%_]/g, "\\$&")}%`);
   if (category) query = query.eq("category", category);
 
   const { data, error } = await query;
   if (error) throw error;
-
-  const items = data.slice(0, PAGE_SIZE);
-  const last = items.at(-1);
-  return {
-    items,
-    nextCursor: data.length > PAGE_SIZE && last ? { createdAt: last.created_at, id: last.id } : null,
-  };
+  return toPage(data, PAGE_SIZE);
 }
 
 /** Shared by the server (first page) and the browser (the rest). */

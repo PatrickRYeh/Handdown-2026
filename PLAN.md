@@ -182,12 +182,18 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 
 ### Phase 5 — Chats (days 13–15)
 
-- [ ] `POST /api/conversations`: Zod body `{listing_id, initial_message}`. **The seller is derived from the listing, never taken from the client.** (The PRD contract includes `seller_uid` in the body; v0 rightly ignored it.) Refuse self-messaging. Idempotent via the unique index plus a re-select on conflict. Port v0's route handler, now simpler because the trigger maintains `last_message`.
-- [ ] `/chats` list: server-rendered, unread counts via `unread_counts()`, initials avatars, 40×40 listing thumbnail, 50-char preview, relative time (hydration-safe, C4), tinted unread rows, empty state copy from PRD §7.2.
-- [ ] `/chats/[id]` thread: oldest-to-newest, auto-scroll, load older 50 at a time with a `before` cursor, sent/received bubble styles, "Read" indicator, sticky composer, **optimistic send with revert + toast on error**, debounced mark-read.
-- [ ] Realtime through the ported `use-realtime-channel.ts` (C2): show connection status, back off and retry, **catch up on missed messages after reconnect**, set the socket's auth to the user's JWT (otherwise RLS drops every event).
-- [ ] Tab-bar unread badge.
-- [ ] D7: "Meet in a public place on campus" tip pinned at the top of each new thread.
+- [x] `POST /api/conversations`: Zod body `{listing_id, initial_message}`. **The seller is derived from the listing, never taken from the client.** (The PRD contract includes `seller_uid` in the body; v0 rightly ignored it.) Refuse self-messaging. Idempotent via the unique index plus a re-select on conflict. Port v0's route handler, now simpler because the trigger maintains `last_message`.
+- [x] `/chats` list: server-rendered, unread counts via `unread_counts()`, initials avatars, 40×40 listing thumbnail, 50-char preview, relative time (hydration-safe, C4), tinted unread rows, empty state copy from PRD §7.2.
+- [x] `/chats/[id]` thread: oldest-to-newest, auto-scroll, load older 50 at a time with a `before` cursor, sent/received bubble styles, "Read" indicator, sticky composer, **optimistic send with revert + toast on error**, debounced mark-read.
+- [x] Realtime through the ported `use-realtime-channel.ts` (C2): show connection status, back off and retry, **catch up on missed messages after reconnect**, set the socket's auth to the user's JWT (otherwise RLS drops every event).
+- [x] Tab-bar unread badge.
+- [x] D7: "Meet in a public place on campus" tip pinned at the top of each new thread.
+
+- Starting a chat is one Postgres function, `start_conversation`, called from the browser, instead of `POST /api/conversations`. The database already checks who may do what, so a route in between added nothing.
+- Messages get their id in the browser, so trying again after a lost reply can't post one twice.
+- A message that fails stays in the chat with "Try again" and "Remove", instead of disappearing with a toast, so nothing typed is lost.
+- One live connection serves the whole app (`components/live-updates.tsx`). After 10+ seconds in the background it is replaced, because it can look open but be dead.
+- [ ] Still to do by hand: the two-phone test below.
 
 **Done when:** PRD §12 P5 is met on **two physical phones on cellular data**, **and** a lock-the-phone-for-2-minutes test shows missed messages appearing on unlock.
 
