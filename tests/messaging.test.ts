@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { adminClient, createConversation, createListing, createUser, deleteUsers, type TestUser } from "./helpers";
+import { adminClient, anonClient, createConversation, createListing, createUser, deleteUsers, type TestUser } from "./helpers";
 
 const admin = adminClient();
 let buyer: TestUser, seller: TestUser, outsider: TestUser;
@@ -86,4 +87,73 @@ describe("messages", () => {
     expect(results.filter((r) => !r.error)).toHaveLength(30);
     expect(results.find((r) => r.error)?.error?.message).toContain("Rate limit");
   });
+});
+
+describe("messaging a seller from a listing", () => {
+  const start = (from: TestUser, listing: string, id = randomUUID(), text = "Is this available?") =>
+    from.db.rpc("start_conversation", { p_listing_id: listing, p_message_id: id, p_message: text });
+  const saved = async (chat: string) =>
+    (await admin.from("messages").select("sender_uid, content").eq("conversation_id", chat).throwOnError()).data;
+
+  it("opens one chat and saves one message, however often it's repeated", async () => {
+    const listing = await createListing(seller);
+    const id = randomUUID();
+    const results = await Promise.all([1, 2, 3, 4].map(() => start(outsider, listing, id)));
+    expect(results.map((result) => result.error)).toEqual([null, null, null, null]);
+    expect(new Set(results.map((result) => result.data)).size).toBe(1);
+    expect(await saved(results[0].data)).toEqual([{ sender_uid: outsider.uid, content: "Is this available?" }]);
+
+    expect((await start(outsider, listing, randomUUID(), "Hello?")).data).toBe(results[0].data);
+    expect(await saved(results[0].data)).toHaveLength(2);
+  });
+
+  it("refuses your own, deleted and sold listings, but lets an existing chat carry on after a sale", async () => {
+    const listing = await createListing(seller);
+    expect((await start(seller, listing)).error).not.toBeNull();
+    const chat = (await start(outsider, listing)).data;
+    await seller.db.from("listings").update({ status: "sold" }).eq("id", listing).throwOnError();
+    expect((await start(outsider, listing)).data).toBe(chat);
+    expect((await start(buyer, listing)).error?.message).toBe("Listing unavailable");
+    await seller.db.from("listings").update({ status: "deleted" }).eq("id", listing).throwOnError();
+    expect((await start(buyer, listing)).error?.message).toBe("Listing unavailable");
+  });
+
+  it("leaves no empty chat behind when the message is refused", async () => {
+    const listing = await createListing(seller);
+    expect((await start(outsider, listing, randomUUID(), "  ")).error).not.toBeNull();
+    expect((await admin.from("conversations").select("id").eq("listing_id", listing)).data).toEqual([]);
+  });
+
+  it("refuses people who aren't signed in", async () => {
+    const listing = await createListing(seller);
+    const { error } = await anonClient().rpc("start_conversation", { p_listing_id: listing, p_message_id: randomUUID(), p_message: "Hi" });
+    expect(error).not.toBeNull();
+  });
+});
+
+describe("live updates", () => {
+  it("only reach the people in the chat", async () => {
+    const [ann, ben, eve] = await Promise.all([createUser("ann"), createUser("ben"), createUser("eve")]);
+    try {
+      const chat = await createConversation(ann, ben, await createListing(ben));
+      const heard: Record<string, string[]> = { ben: [], eve: [] };
+      const listen = async (user: TestUser, name: string) => {
+        await user.db.realtime.setAuth();
+        await new Promise<void>((resolve, reject) => {
+          user.db.channel(name, { config: { postgres_changes_options: { wait: true } } })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (event) => heard[name].push(event.new.content))
+            .subscribe((status, error) => (status === "SUBSCRIBED" ? resolve() : reject(error ?? new Error(status))));
+        });
+      };
+      await Promise.all([listen(ben, "ben"), listen(eve, "eve")]);
+      await ann.db.from("messages").insert({ conversation_id: chat, sender_uid: ann.uid, content: "Private" }).throwOnError();
+      await expect.poll(() => heard.ben, { timeout: 10_000 }).toEqual(["Private"]);
+      // Eve is listening too, so give a leak time to show up.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(heard.eve).toEqual([]);
+    } finally {
+      await Promise.all([ben, eve].map((user) => user.db.removeAllChannels()));
+      await deleteUsers(ann, ben, eve);
+    }
+  }, 30_000);
 });

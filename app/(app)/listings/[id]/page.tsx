@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Avatar } from "@/components/avatar";
 import { ListingThumbnail } from "@/components/listing-thumbnail";
-import { MessageComposer } from "@/components/message-composer";
+import { MessageSeller } from "@/components/message-seller";
 import { Page } from "@/components/page";
 import { PhotoCarousel } from "@/components/photo-carousel";
 import { displayName, Rating } from "@/components/profile-details";
@@ -91,7 +91,7 @@ export default async function ListingPage({ params }: PageProps<"/listings/[id]"
         </div>
         <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
       </Link>
-      {!mine && listing.status === "active" && <MessageComposer />}
+      {!mine && listing.status === "active" && <MessageSeller listingId={id} />}
     </Page>
   );
 }

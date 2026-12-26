@@ -170,6 +170,9 @@ isOneToOne: false
             "create_listing":
 { Args: { "p_category": Database["public"]['Enums']["category"],"p_condition": Database["public"]['Enums']["condition"],"p_description": string,"p_id": string,"p_image_paths": (string)[],"p_price_cents": number,"p_region_id": string,"p_title": string }; Returns: undefined
                            },
+"start_conversation":
+{ Args: { "p_listing_id": string,"p_message": string,"p_message_id": string }; Returns: string
+                           },
 "unread_counts":
 { Args: Record<PropertyKey, never>; Returns: {
               "conversation_id": string,"unread": number

@@ -16,6 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function SignedIn({ children }: { children: React.ReactNode }) {
-  await requireUser();
-  return <Providers>{children}</Providers>;
+  const { uid } = await requireUser();
+  // The key gives each person their own cache, so nobody sees the last user's chats.
+  return <Providers key={uid}>{children}</Providers>;
 }

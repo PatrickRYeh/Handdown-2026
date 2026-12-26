@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedSkeleton, GRID } from "@/components/feed-skeleton";
 import { ListingCard } from "@/components/listing-card";
+import { Notice } from "@/components/notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS } from "@/lib/format";
@@ -113,11 +114,11 @@ export function ListingFeed() {
             ))}
           </ul>
         ) : feed.isError ? (
-          <Message title="Couldn't load listings" action="Try again" onAction={refresh}>
+          <Notice title="Couldn't load listings" action="Try again" onAction={refresh}>
             Check your connection and try again.
-          </Message>
+          </Notice>
         ) : filtered ? (
-          <Message
+          <Notice
             title="No matches"
             action="Clear search"
             onAction={() => {
@@ -127,9 +128,9 @@ export function ListingFeed() {
             }}
           >
             Try another word or category.
-          </Message>
+          </Notice>
         ) : (
-          <Message title="No listings yet">Be the first to sell something on campus.</Message>
+          <Notice title="No listings yet">Be the first to sell something on campus.</Notice>
         )}
 
         <div ref={endRef} />
@@ -148,19 +149,5 @@ export function ListingFeed() {
         )}
       </div>
     </main>
-  );
-}
-
-function Message(props: { title: string; children: string; action?: string; onAction?: () => void }) {
-  return (
-    <div role="status" className="m-auto flex flex-col items-center gap-2 py-12 text-center">
-      <p className="text-lg font-semibold">{props.title}</p>
-      <p className="text-muted-foreground">{props.children}</p>
-      {props.action && (
-        <Button variant="outline" className="mt-2 h-11 px-5" onClick={props.onAction}>
-          {props.action}
-        </Button>
-      )}
-    </div>
   );
 }
