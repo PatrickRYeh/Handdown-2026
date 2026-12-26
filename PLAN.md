@@ -41,7 +41,7 @@ Each has a default. If you're happy with the default, there's nothing to do.
 |---|---|---|---|
 | D1 | Supabase projects | **New, clean projects for both staging and production.** The v0 project is retired. Local development uses `supabase start` (Docker). | The v0 project has a hand-pasted, partially migrated schema and demo accounts whose password is in the public repo. |
 | D2 | Signup gate | **`@berkeley.edu` only** for launch (PRD §8 allows either) | v1 is single-campus. "Any `.edu`" lets other schools' students into a Berkeley-only feed. Easy to widen later. |
-| D3 | Domain | Buy one before Phase 8 (e.g. `handdown.app`) | Needed for auth redirect URLs, the email sender domain, and the Google OAuth consent screen. |
+| D3 | Domain | **`handdown.app`** (chosen 2026-12-25, not bought yet) | Needed for auth redirect URLs and the email sender domain. |
 | D4 | Hosting tiers | Supabase **Pro** ($25/mo) and Vercel **Pro** ($20/mo) **at launch**. Free tiers until then. | Free Supabase projects pause after a week of inactivity and have limited backups. Vercel Hobby is for non-commercial use only, and the Moving tab advertises paid services. Verify current terms on both pricing pages. |
 | D5 | UI components | **shadcn/ui** (per PRD), themed with v0's tokens | v0 hand-built its own primitives. shadcn gives the same thing with accessible dialogs and selects out of the box. |
 | D6 | Message notifications | **Add a minimal email notification** ("You have a new message about *Desk*"), at most one per conversation per hour | **Declined for v1 (2026-12-25).** Without it, a seller only learns a buyer messaged them by opening the app. For a marketplace that's the main reason listings go cold. About 1 day of work. |
@@ -91,7 +91,7 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 - [x] `shadcn init`, themed with the brand purple.
 - [x] Supabase CLI: `supabase init`, a local stack (Colima instead of Docker Desktop, to save memory), and `supabase link` to `handdown-staging`. CLI commands target the **local** database unless given `--remote`.
 - [x] Create the staging project and fill in `.env.local` (`.env.example` is committed with no values). v0 project retired.
-- [x] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging); confirm them on the first Phase 1 preview. Production values wait until Phase 8.
+- [x] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging), confirmed by a real signup on the Phase 1 preview. Production values wait until Phase 8.
 - [x] GitHub Actions CI on every PR: `npm ci` → lint → typecheck → build. Add a test job in Phase 1.
 - [x] Add `npm run verify` (lint + typecheck + build).
 
@@ -102,29 +102,30 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 ### Phase 1 — Data & Auth (days 3–5)
 
 **Build: one consolidated migration** (`supabase/migrations/<ts>_init.sql`), starting from v0's 0001 + 0002 + 0003 with these changes:
-- [ ] All PRD §4.1 tables and enums, plus the indexes and `updated_at` triggers from v0.
-- [ ] **Drop `email` from `profiles`** (deviation from PRD §4.1). It already lives in `auth.users`. v0 had to hide it with column-level grants (S2), which made `select('*')` on `profiles` fail everywhere. Not storing it removes the whole class of bug. Keep column-level `UPDATE` grants so users can't edit their own `rating`/`campus`.
-- [ ] Conversations unique index uses `nulls not distinct` (v0).
-- [ ] **Signup trigger with the campus gate** (v0 0003, narrowed to `berkeley.edu` per D2). Raising in the trigger aborts the whole signup, so no half-created accounts.
-- [ ] Storage buckets + **uploader-keyed paths** `listing-images/{uid}/{listing_id}/{uuid}.jpg` and `avatars/{uid}.jpg` (S1; deviation from PRD §4.3, because photos upload before the listing row exists).
-- [ ] Rate-limit triggers on messages (30/min) and listings (20/hr) (S3).
-- [ ] `pg_trgm` index on `listings.title` + the `unread_counts()` RPC (C9; PostgREST's 1000-row cap silently broke client-side counting).
-- [ ] **New:** a `messages` AFTER INSERT trigger (security definer) that sets `conversations.last_message`/`last_message_at`. This replaces v0's separate client-issued update, which could fail half-way or be spoofed.
-- [ ] Realtime publication on `messages` and `conversations`.
-- [ ] `supabase/seed.sql` for **local only** (two demo users + ~45 listings, enough for 3 scroll pages). Never runs against staging or production.
+- [x] All PRD §4.1 tables and enums, plus the indexes and `updated_at` triggers from v0.
+- [x] **Drop `email` from `profiles`** (deviation from PRD §4.1). It already lives in `auth.users`. v0 had to hide it with column-level grants (S2), which made `select('*')` on `profiles` fail everywhere. Not storing it removes the whole class of bug. Keep column-level `UPDATE` grants so users can't edit their own `rating`/`campus`.
+- [x] Conversations unique index uses `nulls not distinct` (v0).
+- [x] **Signup trigger with the campus gate** (v0 0003, narrowed to `berkeley.edu` per D2). Raising in the trigger aborts the whole signup, so no half-created accounts.
+- [x] Storage buckets + **uploader-keyed paths** `listing-images/{uid}/{listing_id}/{uuid}.jpg` and `avatars/{uid}.jpg` (S1; deviation from PRD §4.3, because photos upload before the listing row exists).
+- [x] Rate-limit triggers on messages (30/min) and listings (20/hr) (S3).
+- [x] `pg_trgm` index on `listings.title` + the `unread_counts()` RPC (C9; PostgREST's 1000-row cap silently broke client-side counting).
+- [x] **New:** a `messages` AFTER INSERT trigger (security definer) that sets `conversations.last_message`/`last_message_at`. This replaces v0's separate client-issued update, which could fail half-way or be spoofed.
+- [x] Realtime publication on `messages` and `conversations`.
+- [x] `supabase/seed.sql` for **local only** (two demo users + ~45 listings, enough for 3 scroll pages). Never runs against staging or production.
+- [x] **Also closed (v0 gaps):** the seller must own the listing, message text can't be edited, conversations can't be rewritten, `created_at` can't be faked, and the email gate also covers later email changes.
 
 **Build: auth**
-- [ ] `lib/supabase/{client,server,middleware}.ts` + `proxy.ts`. Clients are created per request, never at module scope (PRD §8).
-- [ ] `/login`: email/password, magic link, and Google. Signup shows a "check your email" state. Errors come back in plain language (a non-Berkeley address gets "Handdown is for UC Berkeley students…", not a 500).
-- [ ] `/auth/callback` route for confirmation, magic link, and OAuth (v0 had to add this late).
-- [ ] Google: pass `hd=berkeley.edu` as a hint. The trigger remains the real gate.
-- [ ] Auth-gated `(tabs)` layout using `auth.getUser()` server-side.
-- [ ] **Custom SMTP (Resend or Postmark) on staging now.** Supabase's built-in email is rate-limited to a handful per hour and may only deliver to your own team's addresses, so real students would never get their confirmation link. Check current limits in the Supabase docs.
-- [ ] Supabase Auth settings: confirm email **on**, leaked-password protection **on**, min length 8, redirect URLs for localhost + previews.
+- [x] `lib/supabase/{client,server,middleware}.ts` + `proxy.ts`. Clients are created per request, never at module scope (PRD §8).
+- [x] `/login`: email/password and magic link. Google sign-in is **after launch** (decided 2026-12-25). Signup shows a "check your email" state, and errors come back in plain language.
+- [x] `/auth/callback` route for confirmation, magic link, and OAuth (v0 had to add this late).
+- After launch: Google sign-in. Pass `hd=berkeley.edu` as a hint; the trigger remains the real gate.
+- [x] Auth-gated `(tabs)` layout using `auth.getUser()` server-side.
+- [ ] **Custom SMTP (Resend or Postmark) on staging now.** Supabase's built-in email is rate-limited to a handful per hour and may only deliver to your own team's addresses, so real students would never get their confirmation link. Check current limits in the Supabase docs. **Blocked on buying the domain.** Then run `npx supabase config push` to install our email templates, which the free plan refuses without custom SMTP. Until then staging uses Supabase's default emails, whose links only work in the browser that requested them.
+- [x] Supabase Auth settings on staging: confirm email on, min length 8, redirect URLs for localhost + previews. Leaked-password protection needs the Pro plan, so it moves to Phase 8.
 
 **Build: tests (CI)**
-- [ ] CI job: `supabase start` → apply migrations → run the RLS/security suite → `supabase stop`.
-- [ ] Port `test-hardening.mjs` as real tests (Vitest + supabase-js). Each one is an attempt that must be **refused**: read another user's saved listings, edit someone else's listing, upload into another user's storage folder, send a message into a conversation you're not in, mark your own sent message read, sign up with `@gmail.com`, exceed rate limits.
+- [x] CI job: `supabase start` → apply migrations → run the RLS/security suite → `supabase stop`.
+- [x] Port `test-hardening.mjs` as real tests (Vitest + supabase-js). Each one is an attempt that must be **refused**: read another user's saved listings, edit someone else's listing, upload into another user's storage folder, send a message into a conversation you're not in, mark your own sent message read, sign up with `@gmail.com`, exceed rate limits.
 
 **Done when:** PRD §12 P1 is met, **and** the security suite is green in CI, **and** a real `@berkeley.edu` signup on staging receives its email within a minute.
 
@@ -209,7 +210,7 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 **Infrastructure**
 - [ ] Create the **production** Supabase project (D1) and run `supabase db push`. **No seed data.**
 - [ ] Production Auth config: Site URL = domain, redirect URLs, confirm email on, leaked-password protection, custom SMTP with SPF/DKIM on your domain, branded email templates.
-- [ ] Google OAuth consent screen moved to **Production** (requires privacy policy + terms URLs).
+- After launch: Google OAuth consent screen moved to **Production** (requires privacy policy + terms URLs).
 - [ ] Domain on Vercel. Production env vars point at the prod Supabase. Double-check that nothing secret has a `NEXT_PUBLIC_` prefix.
 - [ ] Upgrade tiers per D4. Turn on backups and **do one practice restore into staging**. Set a Supabase spend cap and Vercel usage alerts.
 
@@ -218,7 +219,7 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 - [ ] Vercel Analytics (page views only, privacy-friendly) + an uptime check on `/` and `/login`.
 
 **Trust, safety & legal**
-- [ ] Terms of Service + Privacy Policy pages, linked from signup (required for Google OAuth). Use a reputable template and have someone review it. Not legal advice.
+- [ ] Terms of Service + Privacy Policy pages, linked from signup. Use a reputable template and have someone review it. Not legal advice.
 - [ ] D7: `reports` table + "Report" on listings/profiles, `blocks` table enforced in RLS (blocked users can't message you), and an admin view that is just a saved SQL query or a Supabase dashboard filter (no admin UI in v1).
 - [ ] Account deletion from Profile: soft-delete the user's listings, anonymize their profile, keep conversations readable for the other party.
 - D6 (new-message emails) is **not in v1**, decided 2026-12-25.

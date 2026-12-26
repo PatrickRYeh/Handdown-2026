@@ -32,3 +32,19 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  security-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Starts a throwaway database and applies every migration to it.
+      - run: npx supabase start -x logflare,vector,edge-runtime,imgproxy,supavisor,studio
+      - run: npm test
+      - name: Check that the generated database types are up to date
+        run: npm run db:types && git diff --exit-code lib/database.types.ts
