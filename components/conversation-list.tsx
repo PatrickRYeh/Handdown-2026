@@ -1,17 +1,24 @@
 'use client';
 
 // Conversations list rows (PRD §7.2): avatar, name, listing thumbnail, last
-// message preview, relative time, unread badge + tint. Realtime: any change to
-// my conversations re-renders the server list.
+// message preview, relative time, unread badge + tint. Realtime keeps it fresh;
+// if the socket drops, the status bar says so instead of the list quietly going
+// stale.
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-import { createRealtimeClient } from '@/lib/supabase/client';
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { Avatar } from '@/components/avatar';
-import { formatRelativeTime } from '@/lib/format';
+import { useRealtimeChannel } from '@/lib/use-realtime-channel';
 import type { Conversation } from '@/lib/types';
+import { ChatsIcon } from '@/components/icons';
+import {
+  CountBadge,
+  EmptyState,
+  LinkButton,
+  RealtimeStatusBar,
+  RelativeTime,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 export function ConversationList({
   conversations,
@@ -20,105 +27,109 @@ export function ConversationList({
 }) {
   const router = useRouter();
 
-  useEffect(() => {
-    let cancelled = false;
-    let supabase: SupabaseClient | null = null;
-    let channel: RealtimeChannel | null = null;
-
-    void (async () => {
-      supabase = await createRealtimeClient();
-      if (cancelled) return;
-      channel = supabase
-        .channel('conversations-list')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'conversations' },
-          () => router.refresh(), // RLS scopes events to my conversations
-        )
-        .subscribe();
-    })();
-
-    return () => {
-      cancelled = true;
-      if (supabase && channel) supabase.removeChannel(channel);
-    };
-  }, [router]);
+  // RLS scopes these events to conversations I participate in, so a blanket
+  // subscription is safe. router.refresh() re-runs the server query, which is
+  // also exactly what we want after a reconnect.
+  const status = useRealtimeChannel(
+    'conversations-list',
+    (channel) =>
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'conversations' },
+        () => router.refresh(),
+      ),
+    () => router.refresh(),
+  );
 
   if (conversations.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 px-6 py-20 text-center">
-        <span className="text-4xl" aria-hidden>💬</span>
-        <p className="text-sm text-muted">
-          No conversations yet. Start messaging sellers from listing pages!
-        </p>
-        <Link
-          href="/campus"
-          className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-light"
-        >
-          Browse listings
-        </Link>
-      </div>
+      <>
+        <RealtimeStatusBar status={status} />
+        <EmptyState
+          icon={<ChatsIcon className="h-10 w-10" />}
+          title="No conversations yet"
+          description="Start messaging sellers from listing pages and your chats appear here."
+          action={
+            <LinkButton href="/campus" pill>
+              Browse listings
+            </LinkButton>
+          }
+        />
+      </>
     );
   }
 
   return (
-    <ul className="flex flex-col">
-      {conversations.map((c) => {
-        const unread = c.unread_count > 0;
-        return (
-          <li key={c.id}>
-            <Link
-              href={`/chats/${c.id}`}
-              className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-gray-50 ${
-                unread ? 'bg-purple-50/60' : ''
-              }`}
-            >
-              <Avatar
-                name={c.other_participant_name}
-                url={c.other_participant_avatar_url}
-                size={48}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className={`truncate text-sm ${unread ? 'font-semibold' : 'font-medium'}`}>
-                    {c.other_participant_name}
-                  </p>
-                  {c.last_message_at && (
-                    <span className="shrink-0 text-xs text-muted">
-                      {formatRelativeTime(c.last_message_at)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className={`truncate text-sm ${unread ? 'text-foreground' : 'text-muted'}`}>
-                    {truncatePreview(c.last_message)}
-                  </p>
-                  {unread && (
-                    <span
-                      aria-label={`${c.unread_count} unread`}
-                      className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white"
+    <>
+      <RealtimeStatusBar status={status} />
+      <ul className="flex flex-col">
+        {conversations.map((c) => {
+          const unread = c.unread_count > 0;
+          return (
+            <li key={c.id}>
+              <Link
+                href={`/chats/${c.id}`}
+                className={cn(
+                  'flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover',
+                  unread && 'bg-brand-soft',
+                )}
+              >
+                <Avatar
+                  name={c.other_participant_name}
+                  url={c.other_participant_avatar_url}
+                  size={48}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p
+                      className={cn(
+                        'truncate text-sm',
+                        unread ? 'font-semibold' : 'font-medium',
+                      )}
                     >
-                      {c.unread_count}
-                    </span>
-                  )}
+                      {c.other_participant_name}
+                    </p>
+                    {c.last_message_at && (
+                      <RelativeTime
+                        iso={c.last_message_at}
+                        className="shrink-0 text-xs text-muted"
+                      />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className={cn(
+                        'truncate text-sm',
+                        unread ? 'text-foreground' : 'text-muted',
+                      )}
+                    >
+                      {truncatePreview(c.last_message)}
+                    </p>
+                    {unread && (
+                      <CountBadge
+                        count={c.unread_count}
+                        label={`${c.unread_count} unread`}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
-              {c.listing_thumbnail_url && (
-                <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                  <Image
-                    src={c.listing_thumbnail_url}
-                    alt=""
-                    fill
-                    sizes="40px"
-                    className="object-cover"
-                  />
-                </span>
-              )}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                {c.listing_thumbnail_url && (
+                  <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-muted">
+                    <Image
+                      src={c.listing_thumbnail_url}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

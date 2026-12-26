@@ -1,16 +1,32 @@
 'use client';
 
-import Link from 'next/link';
+// The listing feed, shared by Campus (PRD §6.2) and Nearby (§6.9). The server
+// passes the first page so there is no loading flash; every page after that is
+// fetched in the browser with keyset pagination.
 import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import {
   fetchListingsPage,
+  listingsQueryKey,
   type ListingCursor,
   type ListingsPage,
 } from '@/lib/listings';
 import type { Category } from '@/lib/types';
 import { ListingCard } from '@/components/listing-card';
+import { SearchIcon, UserIcon } from '@/components/icons';
+import {
+  Button,
+  Chip,
+  ChipLink,
+  EmptyState,
+  Input,
+  LinkButton,
+  LinkIconButton,
+  IconButton,
+  ListingGridSkeleton,
+  Spinner,
+} from '@/components/ui';
 
 const CATEGORIES: { value: Category | null; label: string }[] = [
   { value: null, label: 'All' },
@@ -21,11 +37,17 @@ const CATEGORIES: { value: Category | null; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
-// Campus feed (PRD §6.2): header with chips/Sell/search/profile, 2-column
-// grid, keyset infinite scroll, pull-to-refresh, title + category filtering.
-// The server passes the first page so there's no loading flash; every page
-// after that is fetched in the browser.
-export function CampusFeed({ initialPage }: { initialPage: ListingsPage }) {
+export function ListingFeed({
+  initialPage,
+  scope,
+  regionId = null,
+}: {
+  initialPage: ListingsPage;
+  /** Which tab this feed is rendering under — drives the header chips. */
+  scope: 'campus' | 'nearby';
+  /** Campus sub-region, set only by the Nearby tab. */
+  regionId?: string | null;
+}) {
   const queryClient = useQueryClient();
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -40,7 +62,7 @@ export function CampusFeed({ initialPage }: { initialPage: ListingsPage }) {
   }, [searchInput]);
 
   const isDefaultView = search === '' && category === null;
-  const queryKey = ['listings', { search, category }] as const;
+  const queryKey = listingsQueryKey({ search, category, regionId });
 
   const {
     data,
@@ -53,12 +75,22 @@ export function CampusFeed({ initialPage }: { initialPage: ListingsPage }) {
   } = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) =>
-      fetchListingsPage(createClient(), { cursor: pageParam, search, category }),
+      fetchListingsPage(createClient(), {
+        cursor: pageParam,
+        search,
+        category,
+        regionId,
+      }),
     initialPageParam: null as ListingCursor | null,
     getNextPageParam: (last) => last.nextCursor,
-    // Server-rendered first page seeds the default (unfiltered) view only.
+    // The server-rendered first page seeds the default (unfiltered) view.
+    // initialDataUpdatedAt tells TanStack Query how fresh this data is, so a
+    // newer server render supersedes a stale cache instead of losing to it.
     ...(isDefaultView
-      ? { initialData: { pages: [initialPage], pageParams: [null] } }
+      ? {
+          initialData: { pages: [initialPage], pageParams: [null] },
+          initialDataUpdatedAt: initialPage.fetchedAt,
+        }
       : {}),
   });
 
@@ -131,110 +163,104 @@ export function CampusFeed({ initialPage }: { initialPage: ListingsPage }) {
         />
       </div>
 
-      {/* Header (PRD §6.2) */}
-      <header className="sticky top-0 z-30 flex flex-col gap-3 border-b border-gray-100 bg-white/95 px-4 pb-3 pt-4 backdrop-blur">
+      <header className="sticky top-0 z-30 flex flex-col gap-3 border-b border-hairline bg-surface/95 px-4 pb-3 pt-4 backdrop-blur">
         {searchOpen ? (
           <div className="flex items-center gap-2">
-            <input
+            <Input
               autoFocus
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search listings…"
               aria-label="Search listings by title"
-              className="input"
             />
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               onClick={() => {
                 setSearchOpen(false);
                 setSearchInput('');
               }}
-              className="shrink-0 text-sm font-medium text-brand"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white">
+            <ChipLink href="/campus" active={scope === 'campus'}>
               Campus Circle
-            </span>
-            <Link
-              href="/nearby"
-              className="rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-muted"
-            >
+            </ChipLink>
+            <ChipLink href="/nearby" active={scope === 'nearby'}>
               Neighborhood
-            </Link>
+            </ChipLink>
             <div className="flex-1" />
-            <Link
-              href="/listings/new"
-              className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-light"
-            >
+            <LinkButton href="/listings/new" pill>
               Sell
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search"
-              className="rounded-full p-2 text-foreground hover:bg-gray-100"
-            >
+            </LinkButton>
+            <IconButton label="Search" onClick={() => setSearchOpen(true)}>
               <SearchIcon className="h-5 w-5" />
-            </button>
-            <Link
-              href="/profile"
-              aria-label="Your profile"
-              className="rounded-full p-2 text-foreground hover:bg-gray-100"
-            >
+            </IconButton>
+            <LinkIconButton href="/profile" label="Your profile">
               <UserIcon className="h-5 w-5" />
-            </Link>
+            </LinkIconButton>
           </div>
         )}
 
         {/* Category chips */}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-          {CATEGORIES.map((c) => {
-            const active = category === c.value;
-            return (
-              <button
-                key={c.label}
-                type="button"
-                onClick={() => setCategory(c.value)}
-                aria-pressed={active}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                  active
-                    ? 'bg-brand text-white'
-                    : 'bg-gray-100 text-muted hover:bg-gray-200'
-                }`}
-              >
-                {c.label}
-              </button>
-            );
-          })}
+          {CATEGORIES.map((c) => (
+            <Chip
+              key={c.label}
+              active={category === c.value}
+              onClick={() => setCategory(c.value)}
+            >
+              {c.label}
+            </Chip>
+          ))}
         </div>
+
+        {scope === 'nearby' && regionId && (
+          <p className="text-xs text-muted">
+            Showing listings in <span className="font-medium text-foreground">{regionId}</span>
+          </p>
+        )}
       </header>
 
       {/* Grid */}
       <div className="px-4 py-4">
         {isError ? (
-          <FeedMessage>
-            Couldn’t load listings.{' '}
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="font-medium text-brand underline"
-            >
-              Retry
-            </button>
-          </FeedMessage>
+          <EmptyState
+            title="Couldn’t load listings"
+            description="Check your connection and try again."
+            action={
+              <Button variant="outline" onClick={() => refetch()}>
+                Retry
+              </Button>
+            }
+          />
         ) : isPending ? (
-          <SkeletonGrid />
+          <ListingGridSkeleton />
         ) : listings.length === 0 ? (
-          <FeedMessage>
-            {search || category
-              ? 'No listings match your search.'
-              : 'No listings yet — be the first to sell something!'}
-          </FeedMessage>
+          <EmptyState
+            title={
+              search || category
+                ? 'No listings match your search'
+                : scope === 'nearby'
+                  ? 'Nothing nearby yet'
+                  : 'No listings yet'
+            }
+            description={
+              search || category
+                ? 'Try a different word, or clear the category filter.'
+                : 'Be the first to sell something on campus.'
+            }
+            action={
+              search || category ? undefined : (
+                <LinkButton href="/listings/new" pill>
+                  Sell something
+                </LinkButton>
+              )
+            }
+          />
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {listings.map((listing) => (
@@ -251,59 +277,9 @@ export function CampusFeed({ initialPage }: { initialPage: ListingsPage }) {
           </div>
         )}
         {!hasNextPage && listings.length > 0 && (
-          <p className="py-6 text-center text-xs text-muted">
-            You’re all caught up
-          </p>
+          <p className="py-6 text-center text-xs text-muted">You’re all caught up</p>
         )}
       </div>
     </div>
-  );
-}
-
-function FeedMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="py-16 text-center text-sm text-muted">{children}</p>
-  );
-}
-
-function SkeletonGrid() {
-  return (
-    <div className="grid grid-cols-2 gap-3" aria-hidden>
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="flex animate-pulse flex-col gap-2">
-          <div className="aspect-square rounded-xl bg-gray-100" />
-          <div className="h-4 w-1/3 rounded bg-gray-100" />
-          <div className="h-3 w-3/4 rounded bg-gray-100" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-type IconProps = { className?: string; style?: React.CSSProperties };
-
-function SearchIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  );
-}
-
-function UserIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
-function Spinner({ className, style }: IconProps) {
-  return (
-    <svg className={className} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
-      <path d="M21 12a9 9 0 1 1-6.2-8.56" />
-    </svg>
   );
 }

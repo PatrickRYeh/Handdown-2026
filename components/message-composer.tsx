@@ -4,16 +4,19 @@
 // shortcut ("Bid" = pre-filled offer message in v1), and Send → get-or-create
 // conversation → route to the chat. Idempotent server-side: sending twice
 // reuses the same conversation.
+//
+// The seller is resolved server-side from the listing row, so this component
+// deliberately does not take (or trust) a seller id.
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formatPrice } from '@/lib/format';
+import { Button, Textarea } from '@/components/ui';
 
 export function MessageComposer({
   listingId,
   priceCents,
 }: {
   listingId: string;
-  sellerUid: string;
   priceCents: number;
 }) {
   const router = useRouter();
@@ -49,11 +52,11 @@ export function MessageComposer({
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 p-3">
+    <div className="rounded-2xl border border-hairline bg-surface p-3">
       <label htmlFor="composer" className="sr-only">
         Message the seller
       </label>
-      <textarea
+      <Textarea
         id="composer"
         value={message}
         onChange={(e) => {
@@ -62,29 +65,29 @@ export function MessageComposer({
         }}
         rows={2}
         maxLength={500}
-        className="input resize-none border-0 p-1 shadow-none focus:shadow-none"
+        className="resize-none border-0 bg-transparent px-1 py-1 focus:shadow-none"
       />
       <div className="mt-2 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setMessage(`Would you take ${formatPrice(bidCents)}?`)}
+        <Button
+          variant="outline"
+          pill
           disabled={sending}
-          className="rounded-full border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+          onClick={() => setMessage(`Would you take ${formatPrice(bidCents)}?`)}
         >
           Bid {formatPrice(bidCents)}
-        </button>
+        </Button>
         <div className="flex-1" />
-        <button
-          type="button"
+        <Button
+          pill
           onClick={handleSend}
-          disabled={!message.trim() || sending}
-          className="rounded-full bg-brand px-5 py-1.5 text-sm font-semibold text-white hover:bg-brand-light disabled:opacity-50"
+          disabled={!message.trim()}
+          loading={sending}
         >
           {sending ? 'Sending…' : 'Send'}
-        </button>
+        </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-600">
+        <p role="alert" className="mt-2 text-xs text-danger">
           {error}
         </p>
       )}

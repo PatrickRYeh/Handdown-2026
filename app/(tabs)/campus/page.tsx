@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { fetchListingsPage } from '@/lib/listings';
-import { CampusFeed } from '@/components/campus-feed';
+import { ListingFeed } from '@/components/listing-feed';
 
 // Campus feed home (PRD §6.2). The first page is fetched here on the server —
 // no loading flash — and handed to the client component, which owns infinite
@@ -9,5 +9,5 @@ export default async function CampusPage() {
   const supabase = await createClient();
   const initialPage = await fetchListingsPage(supabase);
 
-  return <CampusFeed initialPage={initialPage} />;
+  return <ListingFeed initialPage={initialPage} scope="campus" />;
 }

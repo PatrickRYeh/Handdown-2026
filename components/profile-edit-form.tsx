@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { updateProfile } from '@/app/profile/actions';
 import { uploadAvatar } from '@/lib/image-upload';
 import { Avatar } from '@/components/avatar';
+import { Button, Field, Input, Select } from '@/components/ui';
 import type { Profile } from '@/lib/types';
 
 const REGIONS = ['Southside', 'Northside', 'Downtown', 'Westbrae', 'Other'];
@@ -81,13 +82,9 @@ export function ProfileEditForm({ profile }: { profile: Profile }) {
         ) : (
           <Avatar name={profile.full_name} url={profile.avatar_url} size={96} />
         )}
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="text-sm font-medium text-brand hover:underline"
-        >
+        <Button variant="ghost" pill onClick={() => fileInputRef.current?.click()}>
           Change photo
-        </button>
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -105,97 +102,75 @@ export function ProfileEditForm({ profile }: { profile: Profile }) {
       </div>
 
       <Field label="Full name" htmlFor="full_name">
-        <input
+        <Input
           id="full_name"
           type="text"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           maxLength={80}
-          className="input"
         />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Class year" htmlFor="class_year">
-          <input
+          <Input
             id="class_year"
             type="number"
             inputMode="numeric"
             placeholder="2027"
             value={classYear}
             onChange={(e) => setClassYear(e.target.value)}
-            className="input"
           />
         </Field>
         <Field label="Major" htmlFor="major">
-          <input
+          <Input
             id="major"
             type="text"
             placeholder="Economics"
             value={major}
             onChange={(e) => setMajor(e.target.value)}
             maxLength={80}
-            className="input"
           />
         </Field>
       </div>
 
-      <Field label="Campus region" htmlFor="region">
-        <select
+      <Field
+        label="Campus region"
+        htmlFor="region"
+        hint="Sets which listings show up on your Neighborhood tab."
+      >
+        <Select
           id="region"
           value={region}
           onChange={(e) => setRegion(e.target.value)}
-          className="input"
         >
           <option value="">Not set</option>
           {REGIONS.map((r) => (
             <option key={r} value={r}>{r}</option>
           ))}
-        </select>
+        </Select>
       </Field>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">
           {error}
         </p>
       )}
 
       <div className="flex gap-3">
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="lg"
+          fullWidth
           onClick={() => router.push('/profile')}
           disabled={saving}
-          className="flex-1 rounded-lg border border-gray-300 px-4 py-3 font-medium hover:bg-gray-50 disabled:opacity-60"
         >
           Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex-1 rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-brand-light disabled:opacity-60"
-        >
+        </Button>
+        <Button type="submit" size="lg" fullWidth loading={saving}>
           {saving ? 'Saving…' : 'Save'}
-        </button>
+        </Button>
       </div>
     </form>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

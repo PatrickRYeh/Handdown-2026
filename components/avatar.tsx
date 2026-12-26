@@ -13,7 +13,7 @@ export function Avatar({
   if (url) {
     return (
       <span
-        className="relative inline-block shrink-0 overflow-hidden rounded-full bg-gray-100"
+        className="relative inline-block shrink-0 overflow-hidden rounded-full bg-surface-muted"
         style={{ width: size, height: size }}
       >
         <Image src={url} alt="" fill sizes={`${size}px`} className="object-cover" />

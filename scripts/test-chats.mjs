@@ -5,29 +5,12 @@
 //  - REALTIME: a message inserted by one user reaches the other user's live
 //    subscription without any refresh
 // Cleans up via the admin client. Usage: node scripts/test-chats.mjs
-import { readFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
+import { adminClient, JAMIE, loadEnv, SAM, signInAs } from './_shared.mjs';
 
-function loadEnv() {
-  const env = {};
-  for (const line of readFileSync(new URL('../.env.local', import.meta.url), 'utf8').split('\n')) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m) env[m[1]] = m[2];
-  }
-  return env;
-}
 const env = loadEnv();
-const URL_ = env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-const jamie = createClient(URL_, KEY);
-const sam = createClient(URL_, KEY);
-const admin = createClient(URL_, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
-
-await jamie.auth.signInWithPassword({ email: 'jamie.demo@berkeley.edu', password: 'handdown-demo-123' });
-await sam.auth.signInWithPassword({ email: 'sam.demo@berkeley.edu', password: 'handdown-demo-123' });
-const jamieUid = (await jamie.auth.getUser()).data.user.id;
-const samUid = (await sam.auth.getUser()).data.user.id;
+const admin = adminClient(env);
+const { client: jamie, uid: jamieUid } = await signInAs(env, JAMIE);
+const { client: sam, uid: samUid } = await signInAs(env, SAM);
 
 let failures = 0;
 const check = (label, ok, detail = '') => {
@@ -102,31 +85,60 @@ check('unread-count query works (now zero)', (unread ?? []).filter((m) => m.conv
 // 7) REALTIME round-trip: jamie subscribes, sam sends, event must arrive.
 // Same pattern as the app (lib/supabase/client.ts createRealtimeClient): the
 // socket must carry the user JWT or RLS silently drops every event.
+//
+// Two separate budgets on purpose. A cold websocket handshake can take tens of
+// seconds on a slow link, and folding that into the delivery budget produced a
+// flaky failure that looked like broken Realtime when the subscription simply
+// had not finished connecting yet. So: wait generously for SUBSCRIBED, then
+// hold delivery to a tight budget, and report which of the two actually failed.
+const CONNECT_BUDGET_MS = 60_000;
+const DELIVERY_BUDGET_MS = 10_000;
+
 await jamie.realtime.setAuth((await jamie.auth.getSession()).data.session.access_token);
-const received = new Promise((resolve) => {
-  const channel = jamie
+
+let connected = false;
+let deliveryTimer = null;
+const outcome = await new Promise((resolve) => {
+  const connectTimer = setTimeout(
+    () => resolve({ ok: false, why: `never subscribed within ${CONNECT_BUDGET_MS / 1000}s` }),
+    CONNECT_BUDGET_MS,
+  );
+
+  jamie
     .channel(`test-messages-${convoId}`)
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${convoId}` },
-      (payload) => resolve(payload.new),
+      (payload) => resolve({ ok: true, message: payload.new }),
     )
-    .subscribe(async (status) => {
+    .subscribe(async (status, err) => {
       if (status === 'SUBSCRIBED') {
-        await sam.from('messages').insert({
+        connected = true;
+        clearTimeout(connectTimer);
+        deliveryTimer = setTimeout(
+          () => resolve({ ok: false, why: `subscribed, but no event in ${DELIVERY_BUDGET_MS / 1000}s` }),
+          DELIVERY_BUDGET_MS,
+        );
+        const { error } = await sam.from('messages').insert({
           conversation_id: convoId,
           sender_uid: samUid,
           content: 'realtime ping',
         });
+        if (error) resolve({ ok: false, why: `insert failed: ${error.message}` });
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        clearTimeout(connectTimer);
+        resolve({ ok: false, why: `${status}${err ? `: ${err.message}` : ''}` });
       }
     });
-  setTimeout(() => resolve(null), 15000);
 });
-const event = await received;
+if (deliveryTimer) clearTimeout(deliveryTimer);
+
 check(
   'REALTIME: message delivered live to the other participant',
-  !!event && event.content === 'realtime ping',
-  event ? 'received over websocket' : 'timed out after 15s',
+  outcome.ok && outcome.message?.content === 'realtime ping',
+  outcome.ok
+    ? 'received over websocket'
+    : `${outcome.why}${connected ? '' : ' (connection problem, not RLS)'}`,
 );
 
 // Cleanup (messages cascade with the conversation).

@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ChatThread } from '@/components/chat-thread';
+import { CONVERSATION_DETAIL_SELECT } from '@/lib/profiles';
 import type { Message } from '@/lib/types';
 
 const PAGE = 50;
@@ -22,12 +23,7 @@ export default async function ConversationPage({
 
   const { data: conversation } = await supabase
     .from('conversations')
-    .select(
-      `id, buyer_uid, seller_uid,
-       listing:listings(id, title, thumbnail_url),
-       buyer:profiles!buyer_uid(uid, full_name, avatar_url),
-       seller:profiles!seller_uid(uid, full_name, avatar_url)`,
-    )
+    .select(CONVERSATION_DETAIL_SELECT)
     .eq('id', conversationId)
     .maybeSingle();
   if (!conversation) notFound();

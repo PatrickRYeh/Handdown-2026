@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Avatar } from '@/components/avatar';
@@ -12,8 +11,16 @@ import {
   formatClassYearMajor,
   formatCondition,
   formatPrice,
-  formatRelativeTime,
 } from '@/lib/format';
+import {
+  Badge,
+  Card,
+  CardLink,
+  LinkButton,
+  RelativeTime,
+} from '@/components/ui';
+import { ChevronRightIcon } from '@/components/icons';
+import { LISTING_WITH_SELLER_SELECT } from '@/lib/profiles';
 import type { Listing } from '@/lib/types';
 
 // Listing detail (PRD §6.3): carousel, price/title/description, action bar
@@ -33,7 +40,7 @@ export default async function ListingDetailPage({
 
   const { data } = await supabase
     .from('listings')
-    .select('*, listing_images(*), seller:profiles!offering_uid(*)')
+    .select(LISTING_WITH_SELLER_SELECT)
     .eq('id', id)
     .neq('status', 'deleted')
     .single();
@@ -63,11 +70,7 @@ export default async function ListingDetailPage({
       <header className="flex items-center gap-3 px-4 py-3">
         <BackButton />
         <span className="text-sm text-muted">Listing</span>
-        {listing.status === 'sold' && (
-          <span className="rounded-full bg-gray-800 px-2.5 py-0.5 text-xs font-semibold text-white">
-            Sold
-          </span>
-        )}
+        {listing.status === 'sold' && <Badge tone="neutral">Sold</Badge>}
       </header>
 
       <ImageCarousel images={images} title={listing.title} />
@@ -82,7 +85,7 @@ export default async function ListingDetailPage({
           <p className="mt-1 text-sm text-muted">
             {formatCondition(listing.condition)} · {listing.category}
             {listing.region_id ? ` · ${listing.region_id}` : ''} ·{' '}
-            {formatRelativeTime(listing.created_at)}
+            <RelativeTime iso={listing.created_at} />
           </p>
         </div>
 
@@ -90,15 +93,12 @@ export default async function ListingDetailPage({
 
         {/* Action bar */}
         {isOwner ? (
-          <div className="flex items-center justify-between rounded-2xl border border-gray-200 p-4">
+          <Card className="flex items-center justify-between gap-3 p-4">
             <p className="text-sm text-muted">This is your listing.</p>
-            <Link
-              href={`/listings/${listing.id}/edit`}
-              className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-light"
-            >
+            <LinkButton href={`/listings/${listing.id}/edit`} pill>
               Edit
-            </Link>
-          </div>
+            </LinkButton>
+          </Card>
         ) : (
           <>
             <div className="flex gap-2">
@@ -107,17 +107,13 @@ export default async function ListingDetailPage({
             </div>
             <MessageComposer
               listingId={listing.id}
-              sellerUid={listing.offering_uid}
               priceCents={listing.price_cents}
             />
           </>
         )}
 
         {/* Seller card (PRD §6.3) */}
-        <Link
-          href={`/profile/${seller.uid}`}
-          className="flex items-center gap-3 rounded-2xl border border-gray-200 p-4 hover:bg-gray-50"
-        >
+        <CardLink href={`/profile/${seller.uid}`} className="flex items-center gap-3 p-4">
           <Avatar name={seller.full_name} url={seller.avatar_url} size={48} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{seller.full_name}</p>
@@ -131,8 +127,8 @@ export default async function ListingDetailPage({
               <p className="text-xs text-muted">{seller.campus_region}</p>
             )}
           </div>
-          <span aria-hidden className="text-muted">→</span>
-        </Link>
+          <ChevronRightIcon className="h-5 w-5 shrink-0 text-muted" />
+        </CardLink>
       </div>
     </main>
   );

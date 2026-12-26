@@ -2,16 +2,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Listing } from '@/lib/types';
 import { formatCondition, formatPrice } from '@/lib/format';
+import { Badge } from '@/components/ui';
 
 // Feed grid card (PRD §6.2): first image (or a colored placeholder), price,
 // title. Reads only the denormalized thumbnail_url — never joins images.
 export function ListingCard({ listing }: { listing: Listing }) {
   return (
-    <Link
-      href={`/listings/${listing.id}`}
-      className="group flex flex-col gap-1.5"
-    >
-      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-gray-100">
+    <Link href={`/listings/${listing.id}`} className="group flex flex-col gap-1.5">
+      <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface-muted">
         {listing.thumbnail_url ? (
           <Image
             src={listing.thumbnail_url}
@@ -31,6 +29,11 @@ export function ListingCard({ listing }: { listing: Listing }) {
           >
             {listing.title.charAt(0).toUpperCase()}
           </div>
+        )}
+        {listing.status === 'sold' && (
+          <Badge tone="neutral" className="absolute left-2 top-2">
+            Sold
+          </Badge>
         )}
       </div>
       <div className="px-0.5">

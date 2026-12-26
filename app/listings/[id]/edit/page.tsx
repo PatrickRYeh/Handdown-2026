@@ -1,7 +1,8 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ListingForm } from '@/components/listing-form';
+import { LinkIconButton } from '@/components/ui';
+import { BackIcon } from '@/components/icons';
 import type { Listing } from '@/lib/types';
 
 // Update Listing (PRD §6.5): owner-only, form prefilled with current values.
@@ -34,17 +35,13 @@ export default async function EditListingPage({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 py-4">
       <header className="flex items-center gap-3 py-2">
-        <Link
-          href="/profile/listings"
-          aria-label="Back to your listings"
-          className="rounded-full p-2 hover:bg-gray-100"
-        >
-          ←
-        </Link>
+        <LinkIconButton href="/profile/listings" label="Back to your listings">
+          <BackIcon className="h-5 w-5" />
+        </LinkIconButton>
         <h1 className="text-lg font-semibold">Edit Listing</h1>
       </header>
 
-      <ListingForm listing={listing} />
+      <ListingForm listing={listing} currentUid={user.id} />
     </main>
   );
 }

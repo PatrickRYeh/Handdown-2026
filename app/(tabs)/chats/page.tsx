@@ -16,7 +16,7 @@ export default async function ChatsPage() {
 
   return (
     <div className="flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-gray-100 bg-white/95 px-5 pb-3 pt-5 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-hairline bg-surface/95 px-5 pb-3 pt-5 backdrop-blur">
         <h1 className="text-2xl font-bold text-brand">Chats</h1>
       </header>
       <ConversationList conversations={conversations} />

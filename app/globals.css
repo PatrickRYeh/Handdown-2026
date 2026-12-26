@@ -1,21 +1,53 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   Design tokens. Every colour in the app resolves through one of these — no
+   component reaches for a raw Tailwind palette shade. Changing the brand is a
+   change to this block and nothing else.
+   ========================================================================= */
 :root {
+  /* Surfaces */
   --background: #ffffff;
-  --foreground: #171717;
+  --surface: #ffffff;        /* raised blocks: cards, dialogs, sticky headers */
+  --surface-muted: #f3f4f6;  /* image placeholders, inactive chips, skeletons */
+  --surface-hover: #f9fafb;  /* row and button hover */
 
-  /* Handdown brand palette (PRD §7.5) */
-  --brand: #6222b1; /* primary purple */
-  --brand-light: #8b5cf6; /* accent purple */
-  --muted: #6b7280; /* inactive/gray text */
+  /* Lines */
+  --hairline: #e5e7eb;       /* dividers and card borders */
+  --hairline-strong: #d1d5db;/* input borders, outline buttons */
+
+  /* Text */
+  --foreground: #171717;
+  --muted: #6b7280;          /* secondary text, inactive tabs */
+
+  /* Brand (PRD §7.5) */
+  --brand: #6222b1;
+  --brand-light: #8b5cf6;
+  --brand-soft: #f4eefc;     /* tinted backgrounds: unread rows, active dropzone */
+
+  /* Semantic */
+  --danger: #dc2626;
+  --danger-strong: #b91c1c;
+  --danger-soft: #fef2f2;
+  --star: #f59e0b;
+  --star-empty: #e5e7eb;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
   --color-brand: var(--brand);
   --color-brand-light: var(--brand-light);
-  --color-muted: var(--muted);
+  --color-brand-soft: var(--brand-soft);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-danger-soft: var(--danger-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -26,17 +58,24 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-/* Shared form input styling. */
-.input {
-  width: 100%;
-  border-radius: 0.5rem;
-  border: 1px solid #d1d5db;
-  padding: 0.625rem 0.75rem;
-  font-size: 1rem;
-  font-weight: 400;
-  outline: none;
+/* Visible keyboard focus everywhere, without a ring on mouse clicks. */
+:focus-visible {
+  outline: 2px solid var(--brand-light);
+  outline-offset: 2px;
 }
-.input:focus {
-  border-color: var(--brand-light);
-  box-shadow: 0 0 0 3px rgb(139 92 246 / 0.2);
+
+/* The native <dialog> backdrop — used by components/ui/dialog.tsx. */
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -30,17 +30,24 @@ async function compress(file: File, maxDim = MAX_DIMENSION): Promise<Blob> {
 }
 
 /**
- * Compress and upload one listing photo. Files live under the listing's folder
- * ({listingId}/...) with unique names so replacing/reordering photos never
- * overwrites an old file. Returns the public URL.
+ * Compress and upload one listing photo. Returns the public URL.
+ *
+ * Path is `{uploaderUid}/{listingId}/{uuid}.jpg`. The UPLOADER leads the path,
+ * not the listing, because photos are uploaded before the listing row exists —
+ * a listing-keyed storage policy would fail its own ownership check on the very
+ * first upload. Keying on the uploader lets migration 0002 scope writes to
+ * `(storage.foldername(name))[1] = auth.uid()`, so no one can overwrite or
+ * delete another student's photos. Unique filenames mean reordering or
+ * replacing a photo never clobbers an old file.
  */
 export async function uploadListingImage(
+  uploaderUid: string,
   listingId: string,
   file: File,
 ): Promise<string> {
   const supabase = createClient();
   const blob = await compress(file);
-  const path = `${listingId}/${crypto.randomUUID()}.jpg`;
+  const path = `${uploaderUid}/${listingId}/${crypto.randomUUID()}.jpg`;
 
   const { error } = await supabase.storage
     .from('listing-images')
@@ -48,6 +55,26 @@ export async function uploadListingImage(
   if (error) throw new Error(`Photo upload failed: ${error.message}`);
 
   return supabase.storage.from('listing-images').getPublicUrl(path).data.publicUrl;
+}
+
+/**
+ * Best-effort cleanup for photos uploaded before a publish that then failed.
+ * Storage keeps the bytes even though the listing row was rolled back, so the
+ * form calls this in its error path. Never throws — a failed cleanup must not
+ * mask the real error the user needs to see.
+ */
+export async function deleteUploadedImages(urls: string[]): Promise<void> {
+  const marker = '/listing-images/';
+  const paths = urls
+    .filter((u) => u.includes(marker))
+    .map((u) => decodeURIComponent(u.split(marker)[1]?.split('?')[0] ?? ''))
+    .filter(Boolean);
+  if (paths.length === 0) return;
+  try {
+    await createClient().storage.from('listing-images').remove(paths);
+  } catch {
+    // Orphaned files are swept up by housekeeping; nothing to surface here.
+  }
 }
 
 /**

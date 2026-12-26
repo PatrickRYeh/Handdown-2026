@@ -5,6 +5,7 @@
 // slide when a listing has no images.
 import Image from 'next/image';
 import { useRef, useState } from 'react';
+import { BoxIcon } from '@/components/icons';
 
 export function ImageCarousel({
   images,
@@ -18,8 +19,11 @@ export function ImageCarousel({
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center bg-gray-100 text-5xl" aria-label="No photos">
-        📦
+      <div
+        className="flex aspect-square w-full items-center justify-center bg-surface-muted text-muted"
+        aria-label="No photos"
+      >
+        <BoxIcon className="h-16 w-16" />
       </div>
     );
   }
@@ -47,7 +51,7 @@ export function ImageCarousel({
         {images.map((url, i) => (
           <div
             key={url}
-            className="relative w-full shrink-0 snap-center bg-gray-100"
+            className="relative w-full shrink-0 snap-center bg-surface-muted"
             aria-label={`Photo ${i + 1} of ${images.length}`}
           >
             <Image

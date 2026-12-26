@@ -5,7 +5,18 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 // Routes reachable without a session. Everything else requires auth.
-const PUBLIC_PATHS = ['/login', '/auth'];
+//
+// The PWA manifest and icons must be here: a browser fetches them before the
+// user has signed in (and, on iOS, without the session cookie at all). Left
+// gated, they 307 to /login, the fetch returns HTML, and "Add to Home Screen"
+// silently falls back to a screenshot icon with the wrong name.
+const PUBLIC_PATHS = [
+  '/login',
+  '/auth',
+  '/manifest.webmanifest',
+  '/icon.png',
+  '/apple-icon.png',
+];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -43,8 +54,16 @@ export async function updateSession(request: NextRequest) {
   );
 
   if (!user && !isPublic) {
+    // API routes get a status code, not a login page. A 307 to /login makes
+    // fetch() resolve with an HTML body, so the client's `await res.json()`
+    // throws a parse error instead of surfacing "you must be signed in".
+    if (path.startsWith('/api/')) {
+      return NextResponse.json({ error: 'You must be signed in.' }, { status: 401 });
+    }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
+    // Come back to whatever they were trying to reach once they sign in.
+    if (path !== '/') url.searchParams.set('next', path);
     return NextResponse.redirect(url);
   }
 

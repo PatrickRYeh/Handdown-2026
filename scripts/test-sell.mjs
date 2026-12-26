@@ -41,7 +41,11 @@ const png = Buffer.from(
 );
 
 // 1) Storage upload as an authenticated user.
-const path = `${listingId}/0.png`;
+// Path convention after migration 0002: {uploader_uid}/{listing_id}/{file}.
+// The uploader leads the path so the storage policy can scope writes to their
+// own folder — photos are uploaded before the listing row exists, so a
+// listing-keyed policy would reject the very first upload.
+const path = `${jamieUid}/${listingId}/0.png`;
 const { error: upErr } = await jamie.storage.from('listing-images').upload(path, png, { contentType: 'image/png' });
 check('storage upload as signed-in user', !upErr, upErr?.message);
 const publicUrl = jamie.storage.from('listing-images').getPublicUrl(path).data.publicUrl;

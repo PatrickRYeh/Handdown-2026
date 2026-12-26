@@ -5,8 +5,20 @@
 // submits only what changed.
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { createListing, updateListing } from '@/app/listings/actions';
-import { uploadListingImage } from '@/lib/image-upload';
+import { deleteUploadedImages, uploadListingImage } from '@/lib/image-upload';
+import { LISTINGS_QUERY_ROOT } from '@/lib/listings';
+import { CameraIcon } from '@/components/icons';
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 import type { Category, Condition, Listing } from '@/lib/types';
 
 const CONDITIONS: { value: Condition; label: string }[] = [
@@ -36,8 +48,16 @@ type FormErrors = Partial<
   Record<'photos' | 'title' | 'description' | 'price' | 'condition' | 'category' | 'region' | 'submit', string>
 >;
 
-export function ListingForm({ listing }: { listing?: Listing }) {
+export function ListingForm({
+  listing,
+  currentUid,
+}: {
+  listing?: Listing;
+  /** Owner of the storage folder photos upload into (migration 0002). */
+  currentUid: string;
+}) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isEdit = !!listing;
 
   const [photos, setPhotos] = useState<PhotoItem[]>(() =>
@@ -119,9 +139,16 @@ export function ListingForm({ listing }: { listing?: Listing }) {
     try {
       const listingId = listing?.id ?? crypto.randomUUID();
 
-      // Upload any new files, preserving slot order.
+      // Upload any new files, preserving slot order. Track which URLs are new
+      // so they can be removed again if the publish itself fails.
+      const uploaded: string[] = [];
       const imageUrls = await Promise.all(
-        photos.map((p) => (p.file ? uploadListingImage(listingId, p.file) : p.url)),
+        photos.map(async (p) => {
+          if (!p.file) return p.url;
+          const url = await uploadListingImage(currentUid, listingId, p.file);
+          uploaded.push(url);
+          return url;
+        }),
       );
 
       const price_cents = Math.round(Number.parseFloat(price) * 100);
@@ -163,11 +190,18 @@ export function ListingForm({ listing }: { listing?: Listing }) {
       }
 
       if (result.error) {
+        // The listing row was rolled back; drop the bytes too so Storage
+        // doesn't accumulate photos for a listing that never existed (C8).
+        await deleteUploadedImages(uploaded);
         setErrors({ submit: result.error });
         setSubmitting(false);
         return;
       }
+      // Drop the cached feed pages so the new listing is visible the moment we
+      // land on it, instead of after staleTime expires (plan finding C1).
+      await queryClient.invalidateQueries({ queryKey: [LISTINGS_QUERY_ROOT] });
       router.push(isEdit ? '/profile/listings' : '/campus');
+      router.refresh();
     } catch (err) {
       setErrors({ submit: err instanceof Error ? err.message : 'Something went wrong.' });
       setSubmitting(false);
@@ -177,29 +211,27 @@ export function ListingForm({ listing }: { listing?: Listing }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 pb-10">
       {/* Photos (PRD §6.4: hero dropzone) */}
-      <section>
-        <FieldLabel>Photos ({photos.length}/{MAX_PHOTOS})</FieldLabel>
+      <Field label={`Photos (${photos.length}/${MAX_PHOTOS})`} error={errors.photos}>
         <div
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
           onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
-          className={`rounded-xl border-2 border-dashed p-3 transition-colors ${
-            dragOver ? 'border-brand bg-purple-50' : 'border-gray-300'
-          }`}
+          className={cn(
+            'rounded-xl border-2 border-dashed p-3 transition-colors',
+            dragOver ? 'border-brand bg-brand-soft' : 'border-hairline-strong',
+          )}
         >
           {photos.length > 0 && (
             <ul className="mb-3 grid grid-cols-3 gap-2">
               {photos.map((p, i) => (
                 <li key={p.key} className="relative">
-                  <div className="relative aspect-square overflow-hidden rounded-lg bg-gray-100">
+                  <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-muted">
                     {/* Local previews are blob: URLs — next/image can't optimize those */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
                   </div>
                   {i === 0 && (
-                    <span className="absolute left-1 top-1 rounded bg-brand px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                      Cover
-                    </span>
+                    <Badge className="absolute left-1 top-1 px-1.5 text-[10px]">Cover</Badge>
                   )}
                   <div className="mt-1 flex justify-center gap-1">
                     <PhotoButton label={`Move photo ${i + 1} earlier`} disabled={i === 0} onClick={() => movePhoto(p.key, -1)}>←</PhotoButton>
@@ -214,9 +246,9 @@ export function ListingForm({ listing }: { listing?: Listing }) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-full flex-col items-center gap-1 rounded-lg py-6 text-sm text-muted hover:bg-gray-50"
+              className="flex w-full flex-col items-center gap-1.5 rounded-lg py-6 text-sm text-muted transition-colors hover:bg-surface-hover"
             >
-              <span className="text-2xl" aria-hidden>📷</span>
+              <CameraIcon className="h-7 w-7" />
               Tap to add photos, or drag &amp; drop
             </button>
           )}
@@ -232,40 +264,34 @@ export function ListingForm({ listing }: { listing?: Listing }) {
             }}
           />
         </div>
-        <FieldError message={errors.photos} />
-      </section>
+      </Field>
 
-      <section>
-        <FieldLabel htmlFor="title">Title</FieldLabel>
-        <input
+      <Field label="Title" htmlFor="title" error={errors.title}>
+        <Input
           id="title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={120}
           placeholder="IKEA desk — great condition"
-          className="input"
+          invalid={!!errors.title}
         />
-        <FieldError message={errors.title} />
-      </section>
+      </Field>
 
-      <section>
-        <FieldLabel htmlFor="description">Description</FieldLabel>
-        <textarea
+      <Field label="Description" htmlFor="description" error={errors.description}>
+        <Textarea
           id="description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={2000}
           rows={4}
           placeholder="Condition details, dimensions, pickup spot…"
-          className="input resize-y"
+          invalid={!!errors.description}
         />
-        <FieldError message={errors.description} />
-      </section>
+      </Field>
 
-      <section>
-        <FieldLabel htmlFor="price">Price ($)</FieldLabel>
-        <input
+      <Field label="Price ($)" htmlFor="price" error={errors.price}>
+        <Input
           id="price"
           type="number"
           inputMode="decimal"
@@ -274,103 +300,80 @@ export function ListingForm({ listing }: { listing?: Listing }) {
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           placeholder="45"
-          className="input"
+          invalid={!!errors.price}
         />
-        <FieldError message={errors.price} />
-      </section>
+      </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <section>
-          <FieldLabel htmlFor="condition">Condition</FieldLabel>
-          <select
+        <Field label="Condition" htmlFor="condition" error={errors.condition}>
+          <Select
             id="condition"
             value={condition}
             onChange={(e) => setCondition(e.target.value as Condition)}
-            className="input"
+            invalid={!!errors.condition}
           >
             <option value="" disabled>Select…</option>
             {CONDITIONS.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
             ))}
-          </select>
-          <FieldError message={errors.condition} />
-        </section>
+          </Select>
+        </Field>
 
-        <section>
-          <FieldLabel htmlFor="category">Category</FieldLabel>
-          <select
+        <Field label="Category" htmlFor="category" error={errors.category}>
+          <Select
             id="category"
             value={category}
             onChange={(e) => setCategory(e.target.value as Category)}
-            className="input"
+            invalid={!!errors.category}
           >
             <option value="" disabled>Select…</option>
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
             ))}
-          </select>
-          <FieldError message={errors.category} />
-        </section>
+          </Select>
+        </Field>
       </div>
 
-      <section>
-        <FieldLabel htmlFor="region">Location</FieldLabel>
-        <select
+      <Field label="Location" htmlFor="region" error={errors.region}>
+        <Select
           id="region"
           value={region}
           onChange={(e) => setRegion(e.target.value)}
-          className="input"
+          invalid={!!errors.region}
         >
           <option value="" disabled>Where can buyers pick up?</option>
           {REGIONS.map((r) => (
             <option key={r} value={r}>{r}</option>
           ))}
-        </select>
-        <FieldError message={errors.region} />
-      </section>
+        </Select>
+      </Field>
 
       {errors.submit && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">
           {errors.submit}
         </p>
       )}
 
       <div className="flex gap-3">
         {isEdit && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="lg"
+            fullWidth
             onClick={() => router.push('/profile/listings')}
             disabled={submitting}
-            className="flex-1 rounded-lg border border-gray-300 px-4 py-3 font-medium text-foreground hover:bg-gray-50 disabled:opacity-60"
           >
             Cancel
-          </button>
+          </Button>
         )}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="flex-1 rounded-lg bg-brand px-4 py-3 font-semibold text-white hover:bg-brand-light disabled:opacity-60"
-        >
+        <Button type="submit" size="lg" fullWidth loading={submitting}>
           {submitting
             ? isEdit ? 'Saving…' : 'Publishing…'
             : isEdit ? 'Update' : 'Publish'}
-        </button>
+        </Button>
       </div>
     </form>
   );
-}
-
-function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: React.ReactNode }) {
-  return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-foreground">
-      {children}
-    </label>
-  );
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p role="alert" className="mt-1 text-sm text-red-600">{message}</p>;
 }
 
 function PhotoButton({
@@ -390,7 +393,7 @@ function PhotoButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-foreground hover:bg-gray-200 disabled:opacity-40"
+      className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-foreground transition-colors hover:bg-hairline disabled:opacity-40"
     >
       {children}
     </button>

@@ -4,6 +4,8 @@ import { Avatar } from '@/components/avatar';
 import { BackButton } from '@/components/back-button';
 import { RatingStars } from '@/components/rating-stars';
 import { formatClassYearMajor } from '@/lib/format';
+import { PROFILE_COLUMNS } from '@/lib/profiles';
+import { Card, Row, RowGroup } from '@/components/ui';
 import type { Profile } from '@/lib/types';
 
 // Public seller profile (PRD §6.7): profile card + Location + Ratings rows.
@@ -23,7 +25,7 @@ export default async function PublicProfilePage({
 
   const { data } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('uid', uid)
     .maybeSingle();
   if (!data) notFound();
@@ -36,7 +38,7 @@ export default async function PublicProfilePage({
         <h1 className="text-lg font-semibold">Profile</h1>
       </header>
 
-      <div className="mt-4 flex items-center gap-4 rounded-2xl border border-gray-200 p-5">
+      <Card className="mt-4 flex items-center gap-4">
         <Avatar name={profile.full_name} url={profile.avatar_url} size={56} />
         <div className="min-w-0">
           <p className="truncate font-semibold">{profile.full_name}</p>
@@ -45,31 +47,14 @@ export default async function PublicProfilePage({
               'Berkeley student'}
           </p>
         </div>
-      </div>
+      </Card>
 
-      <div className="mt-4 flex flex-col divide-y divide-gray-100 rounded-2xl border border-gray-200 px-5">
-        <InfoRow label="Location">
-          {profile.campus_region ?? 'Not set'}
-        </InfoRow>
-        <InfoRow label="Ratings">
+      <RowGroup className="mt-4">
+        <Row label="Location">{profile.campus_region ?? 'Not set'}</Row>
+        <Row label="Ratings">
           <RatingStars rating={profile.rating} count={profile.rating_count} />
-        </InfoRow>
-      </div>
+        </Row>
+      </RowGroup>
     </main>
-  );
-}
-
-function InfoRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between py-4">
-      <span className="text-sm font-medium">{label}</span>
-      <span className="text-sm text-muted">{children}</span>
-    </div>
   );
 }

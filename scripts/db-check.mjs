@@ -46,9 +46,33 @@ for (const t of tables) {
   }
 }
 
+if (!ok) {
+  console.log(
+    '\n⚠️  Some tables are missing. Run supabase/migrations/0001_init.sql in the Supabase SQL editor.',
+  );
+  process.exit(1);
+}
+console.log('✅ 0001_init — all tables present');
+
+// ── 0002_hardening ──────────────────────────────────────────────────────────
+// The app calls unread_counts() on every visit to /chats, so its presence is
+// the cheapest reliable signal that 0002 ran.
+const { error: rpcErr } = await admin.rpc('unread_counts');
+const hardened = !rpcErr || !/does not exist/i.test(rpcErr.message);
+
 console.log(
-  ok
-    ? '\n🎉 Migration looks good — all tables present.'
-    : '\n⚠️  Some tables are missing. Run supabase/migrations/0001_init.sql in the Supabase SQL editor.',
+  hardened
+    ? '✅ 0002_hardening — unread_counts() present'
+    : '❌ 0002_hardening NOT applied — paste supabase/migrations/0002_hardening.sql into the SQL editor',
 );
-process.exit(ok ? 0 : 1);
+
+// 0003 can only be confirmed by attempting a non-.edu signup, which belongs in
+// the test script rather than a health check that runs on every deploy.
+console.log('ℹ️  0003_edu_gate — proved by `npm run test:hardening`');
+
+console.log(
+  hardened
+    ? '\n🎉 Database looks good. Run `npm run test:hardening` to prove the policies actually hold.'
+    : '\n⚠️  Apply the outstanding migration, then re-run.',
+);
+process.exit(hardened ? 0 : 1);

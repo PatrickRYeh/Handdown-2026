@@ -1,20 +1,37 @@
 'use client';
 
 // Your Listings rows (PRD §6.6): thumbnail, title, price/date, condition, with
-// edit and delete controls. Delete = confirm dialog → soft delete → local
-// state update.
+// sold, edit, and delete controls. Delete = confirm dialog → soft delete →
+// local state update.
 import Image from 'next/image';
-import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { deleteListing } from '@/app/listings/actions';
-import { formatCondition, formatPrice, formatRelativeTime } from '@/lib/format';
+import { useQueryClient } from '@tanstack/react-query';
+import { deleteListing, setListingSold } from '@/app/listings/actions';
+import { LISTINGS_QUERY_ROOT } from '@/lib/listings';
+import { formatCondition, formatPrice } from '@/lib/format';
 import type { Listing } from '@/lib/types';
+import { PencilIcon, TagIcon, TrashIcon } from '@/components/icons';
+import {
+  Badge,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  LinkButton,
+  LinkIconButton,
+  RelativeTime,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 
 export function YourListings({ initial }: { initial: Listing[] }) {
+  const queryClient = useQueryClient();
   const [listings, setListings] = useState(initial);
   const [confirming, setConfirming] = useState<Listing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function invalidateFeed() {
+    void queryClient.invalidateQueries({ queryKey: [LISTINGS_QUERY_ROOT] });
+  }
 
   function confirmDelete() {
     const target = confirming;
@@ -26,22 +43,45 @@ export function YourListings({ initial }: { initial: Listing[] }) {
         setError(result.error);
       } else {
         setListings((prev) => prev.filter((l) => l.id !== target.id));
+        invalidateFeed();
       }
       setConfirming(null);
     });
   }
 
+  function toggleSold(listing: Listing) {
+    const nextSold = listing.status !== 'sold';
+    setError(null);
+    // Optimistic: the badge flips now, and reverts if the server disagrees.
+    setListings((prev) =>
+      prev.map((l) =>
+        l.id === listing.id ? { ...l, status: nextSold ? 'sold' : 'active' } : l,
+      ),
+    );
+    startTransition(async () => {
+      const result = await setListingSold(listing.id, nextSold);
+      if (result.error) {
+        setError(result.error);
+        setListings((prev) =>
+          prev.map((l) => (l.id === listing.id ? { ...l, status: listing.status } : l)),
+        );
+      } else {
+        invalidateFeed();
+      }
+    });
+  }
+
   if (listings.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <p className="text-sm text-muted">You haven’t listed anything yet.</p>
-        <Link
-          href="/listings/new"
-          className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-light"
-        >
-          Sell something
-        </Link>
-      </div>
+      <EmptyState
+        title="You haven’t listed anything yet"
+        description="Post your first item and it shows up on the campus feed straight away."
+        action={
+          <LinkButton href="/listings/new" pill>
+            Sell something
+          </LinkButton>
+        }
+      />
     );
   }
 
@@ -51,114 +91,79 @@ export function YourListings({ initial }: { initial: Listing[] }) {
         {listings.length} listing{listings.length === 1 ? '' : 's'}
       </p>
       {error && (
-        <p role="alert" className="mb-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="mb-2 rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">
           {error}
         </p>
       )}
-      <ul className="flex flex-col divide-y divide-gray-100">
-        {listings.map((listing) => (
-          <li key={listing.id} className="flex items-center gap-3 py-3">
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-              {listing.thumbnail_url && (
-                <Image
-                  src={listing.thumbnail_url}
-                  alt=""
-                  fill
-                  sizes="56px"
-                  className="object-cover"
-                />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{listing.title}</p>
-              <p className="text-sm text-muted">
-                {formatPrice(listing.price_cents)} ·{' '}
-                {formatRelativeTime(listing.created_at)}
-              </p>
-              <p className="text-xs text-muted">
-                {formatCondition(listing.condition)}
-              </p>
-            </div>
-            <Link
-              href={`/listings/${listing.id}/edit`}
-              aria-label={`Edit ${listing.title}`}
-              className="rounded-full p-2 text-muted hover:bg-gray-100 hover:text-foreground"
-            >
-              <PencilIcon className="h-4 w-4" />
-            </Link>
-            <button
-              type="button"
-              aria-label={`Delete ${listing.title}`}
-              onClick={() => setConfirming(listing)}
-              className="rounded-full p-2 text-muted hover:bg-red-50 hover:text-red-600"
-            >
-              <TrashIcon className="h-4 w-4" />
-            </button>
-          </li>
-        ))}
+      <ul className="flex flex-col divide-y divide-hairline">
+        {listings.map((listing) => {
+          const sold = listing.status === 'sold';
+          return (
+            <li key={listing.id} className="flex items-center gap-3 py-3">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-muted">
+                {listing.thumbnail_url && (
+                  <Image
+                    src={listing.thumbnail_url}
+                    alt=""
+                    fill
+                    sizes="56px"
+                    className={cn('object-cover', sold && 'opacity-50')}
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 truncate text-sm font-medium">
+                  <span className="truncate">{listing.title}</span>
+                  {sold && <Badge tone="neutral">Sold</Badge>}
+                </p>
+                <p className="text-sm text-muted">
+                  {formatPrice(listing.price_cents)} ·{' '}
+                  <RelativeTime iso={listing.created_at} />
+                </p>
+                <p className="text-xs text-muted">{formatCondition(listing.condition)}</p>
+              </div>
+              <IconButton
+                label={sold ? `Relist ${listing.title}` : `Mark ${listing.title} as sold`}
+                tone={sold ? 'default' : 'muted'}
+                onClick={() => toggleSold(listing)}
+                disabled={pending}
+                className={cn(sold && 'text-brand')}
+              >
+                <TagIcon className="h-4 w-4" />
+              </IconButton>
+              <LinkIconButton
+                href={`/listings/${listing.id}/edit`}
+                label={`Edit ${listing.title}`}
+                tone="muted"
+              >
+                <PencilIcon className="h-4 w-4" />
+              </LinkIconButton>
+              <IconButton
+                label={`Delete ${listing.title}`}
+                tone="danger"
+                onClick={() => setConfirming(listing)}
+              >
+                <TrashIcon className="h-4 w-4" />
+              </IconButton>
+            </li>
+          );
+        })}
       </ul>
 
-      {/* Confirm dialog (PRD §6.6) */}
-      {confirming && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6"
-          onClick={() => !pending && setConfirming(null)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="delete-title" className="font-semibold">
-              Delete listing?
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              “{confirming.title}” will be removed from the feed. Chats about it
-              are kept.
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirming(null)}
-                disabled={pending}
-                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-60"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={pending}
-                className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {pending ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={!!confirming}
+        title="Delete listing?"
+        description={
+          confirming
+            ? `“${confirming.title}” will be removed from the feed. Chats about it are kept.`
+            : undefined
+        }
+        confirmLabel="Delete"
+        confirmingLabel="Deleting…"
+        busy={pending}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirming(null)}
+      />
     </>
-  );
-}
-
-type IconProps = { className?: string };
-
-function PencilIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-    </svg>
-  );
-}
-
-function TrashIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M3 6h18" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    </svg>
   );
 }

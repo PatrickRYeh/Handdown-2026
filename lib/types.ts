@@ -8,7 +8,9 @@ export type ListingStatus = 'active' | 'sold' | 'deleted';
 export interface Profile {
   uid: string;
   full_name: string;
-  email: string;
+  // `email` is deliberately absent: migration 0002 makes it unreadable to
+  // anyone but the owning service role (plan finding S2). Read the signed-in
+  // user's own address from the auth session instead.
   class_year: number | null;
   major: string | null;
   campus_region: string | null;

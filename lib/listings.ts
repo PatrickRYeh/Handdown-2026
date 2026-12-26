@@ -10,6 +10,26 @@ import type { Category, Listing } from '@/lib/types';
 
 export const PAGE_SIZE = 20;
 
+/**
+ * Query key for the feed's TanStack Query cache. Exported so mutations can
+ * invalidate it: without that, publishing a listing and navigating to /campus
+ * showed the pre-publish page for up to `staleTime`, because `initialData`
+ * from the server component is ignored once the cache holds an entry
+ * (plan finding C1).
+ */
+export const LISTINGS_QUERY_ROOT = 'listings' as const;
+
+export function listingsQueryKey(filter: ListingsFilter) {
+  return [
+    LISTINGS_QUERY_ROOT,
+    {
+      search: filter.search ?? '',
+      category: filter.category ?? null,
+      regionId: filter.regionId ?? null,
+    },
+  ] as const;
+}
+
 export interface ListingCursor {
   createdAt: string;
   id: string;
@@ -18,6 +38,12 @@ export interface ListingCursor {
 export interface ListingsPage {
   items: Listing[];
   nextCursor: ListingCursor | null;
+  /**
+   * When this page was produced (epoch ms). Passed to TanStack Query as
+   * `initialDataUpdatedAt` so a fresh server render can supersede a stale
+   * client cache rather than being discarded by it (plan finding C1).
+   */
+  fetchedAt: number;
 }
 
 export interface ListingsFilter {
@@ -74,5 +100,6 @@ export async function fetchListingsPage(
       items.length === limit && last
         ? { createdAt: last.created_at, id: last.id }
         : null,
+    fetchedAt: Date.now(),
   };
 }

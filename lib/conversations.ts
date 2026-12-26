@@ -2,6 +2,7 @@
 // conversations the user participates in; this maps them to the Conversation
 // view-model (other participant + listing context + unread count).
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CONVERSATION_LIST_SELECT } from '@/lib/profiles';
 import type { Conversation } from '@/lib/types';
 
 interface ParticipantRow {
@@ -30,29 +31,20 @@ export async function fetchConversations(
   const [{ data: rows, error }, { data: unreadRows }] = await Promise.all([
     supabase
       .from('conversations')
-      .select(
-        `id, listing_id, buyer_uid, seller_uid, last_message, last_message_at, created_at,
-         listing:listings(id, title, thumbnail_url),
-         buyer:profiles!buyer_uid(uid, full_name, avatar_url),
-         seller:profiles!seller_uid(uid, full_name, avatar_url)`,
-      )
+      .select(CONVERSATION_LIST_SELECT)
       .order('last_message_at', { ascending: false, nullsFirst: false }),
-    // One query for all unread counts — RLS scopes it to my conversations.
-    supabase
-      .from('messages')
-      .select('conversation_id')
-      .is('read_at', null)
-      .neq('sender_uid', uid),
+    // Counts are aggregated in SQL (migration 0002). Fetching one row per
+    // unread message silently truncated at PostgREST's 1000-row cap, which
+    // undercounted badges for anyone with a busy inbox (plan finding C9).
+    supabase.rpc('unread_counts'),
   ]);
   if (error) throw new Error(error.message);
 
-  const unreadByConversation = new Map<string, number>();
-  for (const m of unreadRows ?? []) {
-    unreadByConversation.set(
-      m.conversation_id,
-      (unreadByConversation.get(m.conversation_id) ?? 0) + 1,
-    );
-  }
+  const unreadByConversation = new Map<string, number>(
+    ((unreadRows ?? []) as { conversation_id: string; unread: number }[]).map(
+      (r) => [r.conversation_id, r.unread],
+    ),
+  );
 
   return ((rows ?? []) as unknown as ConversationRow[]).map((row) => {
     const other = row.buyer_uid === uid ? row.seller : row.buyer;

@@ -73,6 +73,7 @@ export async function createListing(
   }
 
   revalidatePath('/campus');
+  revalidatePath('/nearby');
   revalidatePath('/profile/listings');
   return { id };
 }
@@ -116,6 +117,42 @@ export async function updateListing(
   }
 
   revalidatePath('/campus');
+  revalidatePath('/nearby');
+  revalidatePath(`/listings/${id}`);
+  revalidatePath('/profile/listings');
+  return { id };
+}
+
+/**
+ * Flip a listing between `active` and `sold` (plan finding C5). The enum and
+ * the "Sold" badge already existed; nothing could set the value, so a seller's
+ * only way to retire an item was to delete it — losing the listing context on
+ * every conversation about it.
+ */
+export async function setListingSold(
+  id: string,
+  sold: boolean,
+): Promise<MutationResult> {
+  if (!z.string().uuid().safeParse(id).success) return { error: 'Invalid id.' };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: 'You must be signed in.' };
+
+  const { data: updated, error } = await supabase
+    .from('listings')
+    .update({ status: sold ? 'sold' : 'active' })
+    .eq('id', id)
+    .eq('offering_uid', user.id)
+    .neq('status', 'deleted')
+    .select('id');
+  if (error) return { error: error.message };
+  if (!updated?.length) return { error: 'Listing not found or not yours.' };
+
+  revalidatePath('/campus');
+  revalidatePath('/nearby');
   revalidatePath(`/listings/${id}`);
   revalidatePath('/profile/listings');
   return { id };
@@ -172,6 +209,7 @@ export async function deleteListing(id: string): Promise<MutationResult> {
   if (!updated?.length) return { error: 'Listing not found or not yours.' };
 
   revalidatePath('/campus');
+  revalidatePath('/nearby');
   revalidatePath('/profile/listings');
   return { id };
 }

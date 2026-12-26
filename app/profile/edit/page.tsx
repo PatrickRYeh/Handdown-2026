@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BackButton } from '@/components/back-button';
 import { ProfileEditForm } from '@/components/profile-edit-form';
+import { PROFILE_COLUMNS } from '@/lib/profiles';
 import type { Profile } from '@/lib/types';
 
 // Edit own profile (PRD §6.7).
@@ -14,9 +15,9 @@ export default async function EditProfilePage() {
 
   const { data } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('uid', user.id)
-    .single();
+    .maybeSingle();
   if (!data) redirect('/profile');
 
   return (

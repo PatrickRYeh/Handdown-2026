@@ -6,12 +6,19 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createClient, createRealtimeClient } from '@/lib/supabase/client';
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/supabase/client';
+import { useRealtimeChannel } from '@/lib/use-realtime-channel';
 import { markConversationRead, sendMessage } from '@/app/(tabs)/chats/actions';
 import { Avatar } from '@/components/avatar';
 import { BackButton } from '@/components/back-button';
-import { formatRelativeTime } from '@/lib/format';
+import { SendIcon } from '@/components/icons';
+import {
+  IconButton,
+  Input,
+  RealtimeStatusBar,
+  RelativeTime,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 import type { Message } from '@/lib/types';
 
 const PAGE = 50;
@@ -43,6 +50,14 @@ export function ChatThread({
   const [input, setInput] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
 
+  // Mirror of `messages` for callbacks that must not re-subscribe on each new
+  // message. Kept in sync from an effect — writing a ref during render is
+  // unsafe, and the only reader (catchUp) runs after a reconnect.
+  const messagesRef = useRef<ThreadMessage[]>(initialMessages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const prependingRef = useRef<{ prevHeight: number } | null>(null);
@@ -65,58 +80,65 @@ export function ChatThread({
   }, [scheduleMarkRead]);
 
   // ── Realtime: new messages appear instantly; UPDATE events flip read
-  // receipts on my sent bubbles (PRD §7.3.5).
-  useEffect(() => {
-    let cancelled = false;
-    let supabase: SupabaseClient | null = null;
-    let channel: RealtimeChannel | null = null;
+  // receipts on my sent bubbles (PRD §7.3.5). The hook reports connection
+  // state and reconnects with backoff, so a dropped socket shows as
+  // "Reconnecting" rather than a chat that has quietly stopped updating.
+  const mergeMessage = useCallback((incoming: Message) => {
+    setMessages((prev) =>
+      prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
+    );
+  }, []);
 
-    void (async () => {
-      // Must authenticate the socket before subscribing — see createRealtimeClient.
-      const client = await createRealtimeClient();
-      if (cancelled) return;
-      supabase = client;
-      channel = client
-      .channel(`messages-${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const incoming = payload.new as Message;
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming],
-          );
-          if (incoming.sender_uid !== currentUid) scheduleMarkRead();
-        },
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          const updated = payload.new as Message;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
-          );
-        },
-      )
-      .subscribe();
-    })();
+  // Pull anything that arrived while the socket was down.
+  const catchUp = useCallback(async () => {
+    const newest = messagesRef.current[messagesRef.current.length - 1];
+    const supabase = createClient();
+    let query = supabase
+      .from('messages')
+      .select('*')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+      .limit(PAGE);
+    if (newest && !newest.pending) query = query.gt('created_at', newest.created_at);
+    const { data } = await query;
+    for (const m of (data ?? []) as Message[]) mergeMessage(m);
+  }, [conversationId, mergeMessage]);
 
-    return () => {
-      cancelled = true;
-      if (supabase && channel) supabase.removeChannel(channel);
-    };
-  }, [conversationId, currentUid, scheduleMarkRead]);
+  const realtimeStatus = useRealtimeChannel(
+    `messages-${conversationId}`,
+    (channel) =>
+      channel
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload) => {
+            const incoming = payload.new as Message;
+            mergeMessage(incoming);
+            if (incoming.sender_uid !== currentUid) scheduleMarkRead();
+          },
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `conversation_id=eq.${conversationId}`,
+          },
+          (payload) => {
+            const updated = payload.new as Message;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
+            );
+          },
+        ),
+    catchUp,
+  );
 
   // ── Auto-scroll to bottom on load and when new messages arrive, unless the
   // user has scrolled up to read history (PRD §7.3.2).
@@ -223,21 +245,23 @@ export function ChatThread({
     .find((m) => m.sender_uid === currentUid && m.read_at)?.id;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto flex h-dvh w-full max-w-md flex-col bg-white">
+    <div className="fixed inset-0 z-50 mx-auto flex h-dvh w-full max-w-md flex-col bg-surface">
       {/* Header (PRD §7.3.1) */}
-      <header className="flex items-center gap-2 border-b border-gray-100 px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-hairline px-3 py-2">
         <BackButton fallback="/chats" />
         <Avatar name={otherName} url={otherAvatarUrl} size={36} />
         <span className="min-w-0 flex-1 truncate font-semibold">{otherName}</span>
       </header>
 
+      <RealtimeStatusBar status={realtimeStatus} />
+
       {listing && (
         <Link
           href={`/listings/${listing.id}`}
-          className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-4 py-2 hover:bg-gray-100"
+          className="flex items-center gap-2 border-b border-hairline bg-surface-hover px-4 py-2 transition-colors hover:bg-surface-muted"
         >
           {listing.thumbnail_url && (
-            <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded bg-gray-200">
+            <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded bg-surface-muted">
               <Image src={listing.thumbnail_url} alt="" fill sizes="32px" className="object-cover" />
             </span>
           )}
@@ -261,20 +285,22 @@ export function ChatThread({
           {messages.map((m) => {
             const mine = m.sender_uid === currentUid;
             return (
-              <li key={m.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : ''}`}>
+              <li key={m.id} className={cn('flex items-end gap-2', mine && 'justify-end')}>
                 {!mine && <Avatar name={otherName} url={otherAvatarUrl} size={32} />}
-                <div className={`max-w-[75%] ${mine ? 'items-end text-right' : ''}`}>
+                <div className={cn('max-w-[75%]', mine && 'items-end text-right')}>
                   <div
-                    className={`inline-block rounded-2xl px-3.5 py-2 text-left text-base leading-snug ${
+                    className={cn(
+                      'inline-block rounded-2xl px-3.5 py-2 text-left text-base leading-snug',
                       mine
-                        ? `rounded-br-sm bg-brand text-white ${m.pending ? 'opacity-60' : ''}`
-                        : 'rounded-bl-sm bg-gray-100 text-foreground'
-                    }`}
+                        ? 'rounded-br-sm bg-brand text-white'
+                        : 'rounded-bl-sm bg-surface-muted text-foreground',
+                      m.pending && 'opacity-60',
+                    )}
                   >
                     {m.content}
                   </div>
                   <p className="mt-0.5 px-1 text-[11px] text-muted">
-                    {m.pending ? 'Sending…' : formatRelativeTime(m.created_at)}
+                    {m.pending ? 'Sending…' : <RelativeTime iso={m.created_at} />}
                     {m.id === lastReadSentId && ' · Read'}
                   </p>
                 </div>
@@ -285,7 +311,7 @@ export function ChatThread({
       </div>
 
       {sendError && (
-        <p role="alert" className="border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">
+        <p role="alert" className="border-t border-hairline bg-danger-soft px-4 py-2 text-xs text-danger-strong">
           {sendError}
         </p>
       )}
@@ -293,10 +319,10 @@ export function ChatThread({
       {/* Sticky input (PRD §7.3.3) */}
       <form
         onSubmit={handleSend}
-        className="flex items-center gap-2 border-t border-gray-100 px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
+        className="flex items-center gap-2 border-t border-hairline px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
       >
         <label htmlFor="chat-input" className="sr-only">Message</label>
-        <input
+        <Input
           id="chat-input"
           type="text"
           value={input}
@@ -304,19 +330,17 @@ export function ChatThread({
           placeholder="Message…"
           maxLength={2000}
           autoComplete="off"
-          className="input flex-1 rounded-full"
+          className="flex-1 rounded-full"
         />
-        <button
+        <IconButton
           type="submit"
+          label="Send message"
+          tone="brand"
           disabled={!input.trim()}
-          aria-label="Send message"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:bg-brand-light disabled:opacity-40"
+          className="h-10 w-10"
         >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m22 2-7 20-4-9-9-4Z" />
-            <path d="M22 2 11 13" />
-          </svg>
-        </button>
+          <SendIcon className="h-5 w-5" />
+        </IconButton>
       </form>
     </div>
   );
