@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "verify": "npm run lint && npm run typecheck && npm run build"
+    "verify": "npm run lint && npm run typecheck && npm run build",
+    "db:start": "colima start && supabase start -x logflare,vector,edge-runtime,imgproxy,supavisor",
+    "db:stop": "supabase stop && colima stop"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -89,9 +89,9 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 - [x] `create-next-app@latest` (TypeScript, Tailwind, App Router, Turbopack, ESLint), with `CLAUDE.md` pointing to `PLAN.md` and the PRD.
 - [x] Keep the repo free of v0 files (tag `v0-mvp` instead of an archive folder).
 - [x] `shadcn init`, themed with the brand purple.
-- [ ] Supabase CLI: `supabase init` (done), `supabase start` locally (needs Docker), and `supabase link` to the new **staging** project (D1).
-- [ ] Create the staging project and fill in `.env.local` (`.env.example` is committed with no values). Retire the v0 project.
-- [ ] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging) and Production (→ placeholder until Phase 8).
+- [x] Supabase CLI: `supabase init`, a local stack (Colima instead of Docker Desktop, to save memory), and `supabase link` to `handdown-staging`. CLI commands target the **local** database unless given `--remote`.
+- [x] Create the staging project and fill in `.env.local` (`.env.example` is committed with no values). v0 project retired.
+- [x] Vercel project linked to the GitHub repo. Env vars set for Preview (→ staging); confirm them on the first Phase 1 preview. Production values wait until Phase 8.
 - [x] GitHub Actions CI on every PR: `npm ci` → lint → typecheck → build. Add a test job in Phase 1.
 - [x] Add `npm run verify` (lint + typecheck + build).
 
