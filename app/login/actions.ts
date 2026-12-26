@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { safeNext } from "@/lib/safe-next";
 import { getSiteUrl } from "@/lib/site-url";
@@ -43,7 +43,8 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(input.data);
   if (error) return { ...kept, error: explain(error) };
-  redirect(safeNext(form.get("next")));
+  // Replaces /login in the history, so the back button skips it.
+  redirect(safeNext(form.get("next")), RedirectType.replace);
 }
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {

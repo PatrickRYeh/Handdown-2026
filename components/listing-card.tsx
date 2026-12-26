@@ -2,8 +2,9 @@ import Link from "next/link";
 import { ListingThumbnail } from "@/components/listing-thumbnail";
 import { CONDITION_LABELS, formatPrice } from "@/lib/format";
 import type { FeedListing } from "@/lib/listings";
+import { SoldBadge } from "@/components/sold-badge";
 
-export function ListingCard({ listing }: { listing: FeedListing }) {
+export function ListingCard({ listing, sold }: { listing: Omit<FeedListing, "created_at">; sold?: boolean }) {
   return (
     <Link href={`/listings/${listing.id}`} className="flex flex-col gap-2 rounded-xl outline-offset-4">
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
@@ -15,7 +16,10 @@ export function ListingCard({ listing }: { listing: FeedListing }) {
         />
       </div>
       <div>
-        <p className="font-semibold">{formatPrice(listing.price_cents)}</p>
+        <p className="font-semibold">
+          {formatPrice(listing.price_cents)}
+          {sold && <SoldBadge />}
+        </p>
         <p className="line-clamp-2 text-sm">{listing.title}</p>
         <p className="text-xs text-muted-foreground">{CONDITION_LABELS[listing.condition]}</p>
       </div>

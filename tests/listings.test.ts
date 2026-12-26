@@ -151,12 +151,18 @@ describe("photo storage", () => {
     expect((await jamie.db.storage.from(bucket).remove([path])).data).toHaveLength(1);
   });
 
-  it("refuses replacing someone else's avatar", async () => {
-    const path = `${jamie.uid}.jpg`;
-    const upsert = { ...type, upsert: true };
-    expect((await jamie.db.storage.from("avatars").upload(path, png, upsert)).error).toBeNull();
-    expect((await jamie.db.storage.from("avatars").upload(path, png, upsert)).error).toBeNull();
-    expect((await sam.db.storage.from("avatars").upload(path, png, upsert)).error).not.toBeNull();
+  it("only lets a profile show a picture its owner uploaded", async () => {
+    const avatar = (uid: string) => `${uid}/${randomUUID()}.jpg`;
+    const path = avatar(jamie.uid);
+    const set = (avatar_path: string | null) => jamie.db.from("profiles").update({ avatar_path }).eq("uid", jamie.uid);
+    expect((await jamie.db.storage.from("avatars").upload(path, png, type)).error).toBeNull();
+    expect((await sam.db.storage.from("avatars").upload(path, png, { ...type, upsert: true })).error).not.toBeNull();
+    expect((await sam.db.storage.from("avatars").upload(avatar(jamie.uid), png, type)).error).not.toBeNull();
+    expect((await set(path)).error).toBeNull();
+    for (const bad of [avatar(sam.uid), "https://evil.example/tracker.png", `${jamie.uid}/../${sam.uid}/x.jpg`]) {
+      expect((await set(bad)).error).not.toBeNull();
+    }
+    expect((await set(null)).error).toBeNull();
     await admin.storage.from("avatars").remove([path]);
   });
 

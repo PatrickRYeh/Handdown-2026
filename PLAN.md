@@ -166,12 +166,15 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 
 ### Phase 4 — Detail & Profiles (days 11–12)
 
-- [ ] Listing detail: carousel with dots, price/title/description, seller card → `/profile/[uid]`, back button.
-- [ ] Action bar: composer prefilled `"Still selling? I'm interested :)"`, **Bid** = prefilled offer message, Save, Share (Web Share API → copy-link fallback). Send is wired up in Phase 5.
-- [ ] **Saved listings page** `/profile/saved` (C6: v0 found that Save wrote rows nothing ever read).
-- [ ] `/profile` (own, editable: name, class year, major, region, avatar upload) and `/profile/[uid]` (public).
-- [ ] Ratings display is a stub (PRD §6.7).
-- [ ] Sold listings stay viewable with a "Sold" badge, so conversations keep their context.
+- [x] Listing detail: carousel with dots, price/title/description, seller card → `/profile/[uid]`, back button.
+- [x] Action bar: composer prefilled `"Still selling? I'm interested :)"`, **Bid** = prefilled offer message, Save, Share (Web Share API → copy-link fallback). Send is wired up in Phase 5.
+- [x] **Saved listings page** `/profile/saved` (C6: v0 found that Save wrote rows nothing ever read).
+- [x] `/profile` (own, editable: name, class year, major, region, avatar upload) and `/profile/[uid]` (public).
+- [x] Ratings display is a stub (PRD §6.7).
+- [x] Sold listings stay viewable with a "Sold" badge, so conversations keep their context.
+
+- Profile pictures follow the same rule as listing photos: `avatar_path` must be in the owner's own folder, and each upload gets a new file name.
+- The Send button (`components/message-composer.tsx`) is switched off with a "coming soon" note until Phase 5 connects it.
 
 **Done when:** PRD §12 P4 is met.
 

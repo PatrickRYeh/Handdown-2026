@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireUser } from "@/lib/auth";
 import { listingSchema, type ListingInput } from "@/lib/listing-schema";
 import { PHOTO_BUCKET } from "@/lib/photos";
 import { createClient } from "@/lib/supabase/server";
@@ -80,6 +81,19 @@ export async function setListingStatus(id: string, status: "active" | "sold" | "
     .from("listings").update({ status }).eq("id", id).neq("status", "deleted").select("id");
   if (error) return explain(error);
   if (data.length === 0) return { error: "That listing no longer exists." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function setListingSaved(id: string, saved: boolean): Promise<ActionResult> {
+  const { uid } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { error: "Something went wrong. Please try again." };
+  const supabase = await createClient();
+  const table = supabase.from("saved_listings");
+  const { error } = saved
+    ? await table.upsert({ uid, listing_id: id }, { onConflict: "uid,listing_id", ignoreDuplicates: true })
+    : await table.delete().eq("uid", uid).eq("listing_id", id);
+  if (error) return explain(error);
   revalidatePath("/", "layout");
   return {};
 }

@@ -123,14 +123,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"campus": string,"campus_region": string | null,"class_year": number | null,"created_at": string,"full_name": string,"major": string | null,"rating": number,"rating_count": number,"uid": string,"updated_at": string
+                    "avatar_path": string | null,"campus": string,"campus_region": string | null,"class_year": number | null,"created_at": string,"full_name": string,"major": string | null,"rating": number,"rating_count": number,"uid": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"campus"?: string,"campus_region"?: string | null,"class_year"?: number | null,"created_at"?: string,"full_name"?: string,"major"?: string | null,"rating"?: number,"rating_count"?: number,"uid": string,"updated_at"?: string
+                    "avatar_path"?: string | null,"campus"?: string,"campus_region"?: string | null,"class_year"?: number | null,"created_at"?: string,"full_name"?: string,"major"?: string | null,"rating"?: number,"rating_count"?: number,"uid": string,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"campus"?: string,"campus_region"?: string | null,"class_year"?: number | null,"created_at"?: string,"full_name"?: string,"major"?: string | null,"rating"?: number,"rating_count"?: number,"uid"?: string,"updated_at"?: string
+                    "avatar_path"?: string | null,"campus"?: string,"campus_region"?: string | null,"class_year"?: number | null,"created_at"?: string,"full_name"?: string,"major"?: string | null,"rating"?: number,"rating_count"?: number,"uid"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
