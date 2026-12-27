@@ -5,7 +5,7 @@ import { olderThan, toPage, type Cursor } from "@/lib/pagination";
 
 export type Category = Enums<"category">;
 export type Condition = Enums<"condition">;
-export type FeedFilter = { search?: string; category?: Category | null };
+export type FeedFilter = { search?: string; category?: Category | null; region?: string | null };
 export type FeedCursor = Cursor;
 export type FeedPage = Awaited<ReturnType<typeof fetchFeedPage>>;
 export type FeedListing = FeedPage["items"][number];
@@ -19,7 +19,7 @@ export const FEED_KEY = ["feed"] as const;
 /** One page of the feed, newest first. */
 export async function fetchFeedPage(
   supabase: SupabaseClient<Database>,
-  { search = "", category = null }: FeedFilter = {},
+  { search = "", category = null, region = null }: FeedFilter = {},
   cursor: FeedCursor | null = null,
 ) {
   let query = supabase
@@ -35,6 +35,7 @@ export async function fetchFeedPage(
   // Escaped so that "%" and "_" are searched for literally, not as wildcards.
   if (search) query = query.ilike("title", `%${search.replace(/[\\%_]/g, "\\$&")}%`);
   if (category) query = query.eq("category", category);
+  if (region) query = query.eq("region_id", region);
 
   const { data, error } = await query;
   if (error) throw error;
@@ -44,7 +45,7 @@ export async function fetchFeedPage(
 /** Shared by the server (first page) and the browser (the rest). */
 export const feedQuery = (getClient: () => SupabaseClient<Database>, filter: FeedFilter = {}) =>
   infiniteQueryOptions({
-    queryKey: [...FEED_KEY, { search: filter.search ?? "", category: filter.category ?? null }],
+    queryKey: [...FEED_KEY, { search: filter.search ?? "", category: filter.category ?? null, region: filter.region ?? null }],
     queryFn: ({ pageParam }) => fetchFeedPage(getClient(), filter, pageParam),
     initialPageParam: null as FeedCursor | null,
     getNextPageParam: (page) => page.nextCursor,

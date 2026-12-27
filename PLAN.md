@@ -201,8 +201,12 @@ Days are focused working days. Dates assume a start on **Mon Dec 28**, skip Jan 
 
 ### Phase 6 — Moving & Nearby (day 16)
 
-- [ ] Moving: three tiers (Door-to-Door, Full Extraction, Heavy Duty) with "Coming soon" CTAs. Optional: a "Notify me" button that writes to a `moving_interest` table, which is cheap demand validation for the future mover marketplace.
-- [ ] Nearby: the same feed component filtered to the user's `campus_region`. Prompt users to set a region if it's empty.
+- [x] Moving: three tiers (Door-to-Door, Full Extraction, Heavy Duty) with "Coming soon" CTAs. Optional: a "Notify me" button that writes to a `moving_interest` table, which is cheap demand validation for the future mover marketplace.
+- [x] Nearby: the same feed component filtered to the user's `campus_region`. Prompt users to set a region if it's empty.
+
+- Prices on Moving are v0's estimates. **Confirm them before launch.**
+- To see demand, open the `moving_interest` table in the Supabase dashboard: one row per person per service.
+- "Somewhere else" can't be browsed on Nearby, because it isn't one place. Those people are asked to pick an area.
 
 **Done when:** PRD §12 P6 is met, and no template content remains.
 

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { NEARBY_REGIONS } from "@/lib/listing-schema";
 import { AVATAR_BUCKET } from "@/lib/photos";
 import { profileSchema, type ProfileInput } from "@/lib/profile-schema";
 import { createClient } from "@/lib/supabase/server";
@@ -31,6 +32,20 @@ export async function updateProfile(input: ProfileInput, avatarPath?: string | n
   if (avatarPath !== undefined && old && old !== avatarPath) {
     const cleanup = await supabase.storage.from(AVATAR_BUCKET).remove([old]);
     if (cleanup.error) console.error("Couldn't delete the old picture", cleanup.error.message);
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** Sets just your area, from the Nearby tab. */
+export async function setRegion(region: (typeof NEARBY_REGIONS)[number]): Promise<{ error?: string }> {
+  const { uid } = await requireUser();
+  if (!NEARBY_REGIONS.includes(region)) return { error: "Please choose an area from the list." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ campus_region: region }).eq("uid", uid);
+  if (error) {
+    console.error("Profile error", error.code, error.message);
+    return { error: "Something went wrong. Please try again." };
   }
   revalidatePath("/", "layout");
   return {};
