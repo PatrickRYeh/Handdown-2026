@@ -8,7 +8,7 @@ const word = `zq${randomUUID().slice(0, 8)}`;
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 let user: TestUser;
 // A batch insert needs the same columns in every row.
-const row = (extra: object) => listing(user.uid, { status: "active", ...extra });
+const row = (extra: object) => listing(user.uid, { status: "active", region_id: null, ...extra });
 
 beforeAll(async () => {
   user = await createUser("browser");
@@ -18,6 +18,7 @@ beforeAll(async () => {
       title: `${word} item ${i}`,
       created_at: daysAgo(1 + Math.floor(i / 3)),
       category: i < 5 ? "books" : "furniture",
+      region_id: i < 25 ? "Northside" : "Southside",
     }));
   await adminClient().from("listings").insert([
     ...rows,
@@ -59,6 +60,14 @@ describe("campus feed", () => {
 
   it("filters by category, ignoring upper and lower case in the search", async () => {
     expect((await allPages({ search: `${word.toUpperCase()} ITEM`, category: "books" })).ids).toHaveLength(5);
+  });
+
+  it("shows only one area on Nearby, page after page", async () => {
+    const { sizes, ids } = await allPages({ search: `${word} item`, region: "Northside" });
+    expect(sizes).toEqual([20, 5]);
+    expect(new Set(ids).size).toBe(25);
+    expect((await allPages({ search: `${word} item`, region: "Northside", category: "books" })).ids).toHaveLength(5);
+    expect((await allPages({ search: `${word} item`, region: "Downtown" })).ids).toEqual([]);
   });
 
   it("treats % and _ as ordinary characters", async () => {

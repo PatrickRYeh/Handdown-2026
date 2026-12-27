@@ -121,6 +121,26 @@ isOneToOne: false
       referencedColumns: ["uid"]
     }
                   ]
+                },"moving_interest": {
+                  Row: {
+                    "created_at": string,"tier": Database["public"]['Enums']["moving_tier"],"uid": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"tier": Database["public"]['Enums']["moving_tier"],"uid": string
+                  }
+                  Update: {
+                    "created_at"?: string,"tier"?: Database["public"]['Enums']["moving_tier"],"uid"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moving_interest_uid_fkey"
+      columns: ["uid"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["uid"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_path": string | null,"campus": string,"campus_region": string | null,"class_year": number | null,"created_at": string,"full_name": string,"major": string | null,"rating": number,"rating_count": number,"uid": string,"updated_at": string
@@ -183,7 +203,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "category": "furniture"|"apparel"|"electronics"|"books"|"other","condition": "new"|"like_new"|"good"|"fair"|"used","listing_status": "active"|"sold"|"deleted"
+            "category": "furniture"|"apparel"|"electronics"|"books"|"other","condition": "new"|"like_new"|"good"|"fair"|"used","listing_status": "active"|"sold"|"deleted","moving_tier": "door_to_door"|"full_extraction"|"heavy_duty"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -303,7 +323,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "category": ["furniture", "apparel", "electronics", "books", "other"],"condition": ["new", "like_new", "good", "fair", "used"],"listing_status": ["active", "sold", "deleted"]
+            "category": ["furniture", "apparel", "electronics", "books", "other"],"condition": ["new", "like_new", "good", "fair", "used"],"listing_status": ["active", "sold", "deleted"],"moving_tier": ["door_to_door", "full_extraction", "heavy_duty"]
           }
         }
 } as const

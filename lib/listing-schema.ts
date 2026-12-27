@@ -2,7 +2,9 @@ import { z } from "zod";
 import { Constants } from "@/lib/database.types";
 import { MAX_PHOTOS } from "@/lib/photos";
 
-export const REGIONS = ["Southside", "Northside", "Downtown", "West Berkeley", "Somewhere else"] as const;
+/** Areas the Nearby tab can show. */
+export const NEARBY_REGIONS = ["Southside", "Northside", "Downtown", "West Berkeley"] as const;
+export const REGIONS = [...NEARBY_REGIONS, "Somewhere else"] as const;
 const { category, condition } = Constants.public.Enums;
 
 /** "45", "45.5" or "$1,200" → cents. Works on the digits, so nothing gets rounded. */

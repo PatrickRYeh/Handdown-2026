@@ -1,12 +1,13 @@
 "use client";
 
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleUser, RefreshCw, Search } from "lucide-react";
+import { MapPin, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FeedSkeleton, GRID } from "@/components/feed-skeleton";
 import { ListingCard } from "@/components/listing-card";
 import { Notice } from "@/components/notice";
+import { ProfileLink } from "@/components/profile-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS } from "@/lib/format";
@@ -16,7 +17,8 @@ import { cn } from "@/lib/utils";
 
 const CATEGORIES = [[null, "All"], ...Object.entries(CATEGORY_LABELS)] as [Category | null, string][];
 
-export function ListingFeed() {
+/** Pass `region` to show only one area. */
+export function ListingFeed({ region }: { region?: string }) {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category | null>(null);
@@ -28,7 +30,7 @@ export function ListingFeed() {
   }, [searchText]);
 
   const queryClient = useQueryClient();
-  const options = feedQuery(createClient, { search, category });
+  const options = feedQuery(createClient, { search, category, region });
   const feed = useInfiniteQuery({ ...options, placeholderData: keepPreviousData });
   const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError } = feed;
   const listings = feed.data?.pages.flatMap((page) => page.items) ?? [];
@@ -61,7 +63,19 @@ export function ListingFeed() {
   return (
     <main className="flex flex-1 flex-col">
       <header className="sticky top-0 z-30 flex flex-col gap-3 border-b bg-background px-4 pt-3 pb-3">
-        <h1 className="sr-only">Campus listings</h1>
+        {region ? (
+          <div className="flex items-center justify-between">
+            <h1 className="flex items-center gap-1.5 text-lg font-semibold">
+              <MapPin aria-hidden className="size-5 text-brand" />
+              Near {region}
+            </h1>
+            <Button asChild variant="link" className="h-9 px-0">
+              <Link href="/profile/edit">Change area</Link>
+            </Button>
+          </div>
+        ) : (
+          <h1 className="sr-only">Campus listings</h1>
+        )}
         <div className="flex items-center gap-1">
           <div className="relative flex-1">
             <Search aria-hidden className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
@@ -81,11 +95,7 @@ export function ListingFeed() {
           <Button variant="ghost" size="icon" className="size-11" aria-label="Refresh" onClick={refresh} disabled={refreshing}>
             <RefreshCw aria-hidden className={cn("size-5", refreshing && "animate-spin")} />
           </Button>
-          <Button asChild variant="ghost" size="icon" className="size-11">
-            <Link href="/profile" aria-label="Your profile">
-              <CircleUser aria-hidden className="size-6" />
-            </Link>
-          </Button>
+          <ProfileLink />
         </div>
         <div role="group" aria-label="Category" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
           {CATEGORIES.map(([value, label]) => (
@@ -130,7 +140,7 @@ export function ListingFeed() {
             Try another word or category.
           </Notice>
         ) : (
-          <Notice title="No listings yet">Be the first to sell something on campus.</Notice>
+          <Notice title="No listings yet">{`Be the first to sell something ${region ? `near ${region}` : "on campus"}.`}</Notice>
         )}
 
         <div ref={endRef} />
